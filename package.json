@@ -1,0 +1,10 @@
+{
+  "name": "sabitaro",
+  "version": "0.1.7",
+  "private": true,
+  "description": "超次元・錆び落とし職人・錆太郎",
+  "scripts": {
+    "check": "node scripts/check.cjs",
+    "build": "node scripts/build.cjs"
+  }
+}

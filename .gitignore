@@ -1,0 +1,9 @@
+.DS_Store
+._*
+back_ups/
+node_modules/
+dist/
+.env
+.env.*
+*.log
+test-results/
