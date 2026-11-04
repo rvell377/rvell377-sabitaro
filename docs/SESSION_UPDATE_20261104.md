@@ -17,3 +17,13 @@
 - 明示的モバイルモードで390px幅、body幅390px。
 - ゲーム画面タイトルv0.1.7、内部セーブバージョン0.1.6.09は正本と同じ。
 - MMMの更新案は隣接する sabitaro-mmm-migration/wakatuya.html。公開後に適用する。
+
+## 公開完了
+
+- 実リポジトリ名: rvell377/rvell377-sabitaro
+- URL: https://rvell377.github.io/rvell377-sabitaro/
+- GitHub Actions run 41777713337 が成功し、Pages公開済み。
+- 公開URLを隔離Edgeで検証し、起動・画像・クリック・sbt3セーブ復元・390pxモバイル表示が正常。未捕捉例外なし。
+- C:/wanwan/mmm-website/wakatuya.html のゲームリンクを新URLへ変更し、旧版セーブ書き出しリンクも併設。
+- MMM側のバックアップ: 一時バックup/20261104_sabitaro_github_pages/wakatuya.html
+- MMM側のNetlify再デプロイは未実施。
