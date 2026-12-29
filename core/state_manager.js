@@ -4,7 +4,7 @@
  */
 
 (function(window) {
-    const CURRENT_VERSION = "0.1.6.09";
+    const CURRENT_VERSION = "0.1.7.00";
     const SAVE_KEY = 'sabitaro-save-v010'; // 互換性のため一旦既存のキーを使用
 
     // セーブデータ署名用 Salt
@@ -46,6 +46,8 @@
     const createInitialState = () => ({
         version: CURRENT_VERSION, 
         pointsLog: new Decimal(1), 
+        maxPointsLog: new Decimal(1),
+        totalRustLog: new Decimal(1),
         prestigePointsLog: new Decimal(-Infinity), 
         infinityPointsLog: new Decimal(-Infinity), 
         eternityPointsLog: new Decimal(-Infinity),
@@ -72,6 +74,7 @@
         autobuyers: { 
             d1: false, d2: false, d3: false, d4: false, d5: false, d6: false, d7: false, d8: false, 
             tick: false, crunch: false, sacrifice: false, prestige: false,
+            autoClick: true, normalUpgrades: true, infUpgrades: false,
             crunchSettings: {
                 mode: "fixed", // "fixed", "relative", "time"
                 value: "308", // 目標値 (log10)
@@ -85,6 +88,9 @@
                 value: "20", // 目標値 (log10)
                 lastPrestigeGainLog: "0"
             },
+            sacrificeSettings: {
+                multiplier: "1.1"
+            },
             dimBuyMode: "max", // "max" (一括購入) or "single" (1個ずつ購入)
             dimBuyModes: {} // 各次元個別の購入モード設定 (任意)
         },
@@ -97,6 +103,9 @@
         tickReductionCount: 0, 
         sacrificeMultiplierLog: new Decimal(0), 
         newsSeen: 0, 
+        newsDisplayCount: 0,
+        newspaperReadCount: 0,
+        seenNewsIds: [],
         helpItemsViewed: [], 
         hasOfflineTime: false,
         showSidePanel: true, // 右側統計パネルの表示設定
@@ -120,12 +129,22 @@
         prestigeMilestones: [], // 達成済みマイルストーンのID
         infinityMilestones: [], // 達成済み無限マイルストーンのID
         maxPrestigeGainLog: new Decimal(-Infinity), // 今回の転生での最高獲得PP量
+        autoStats: {
+            dimBuys: 0,
+            tickBuys: 0,
+            upgradeBuys: 0,
+            crunches: 0,
+            prestiges: 0,
+            sacrifices: 0,
+            autoClicks: 0
+        },
         // --- v0.1.4 UI Revolution ---
         uiFocusLayer: 0, // 0:Rust, 1:Infinity, 2:Eternity
         historyLog: {
             prestige: [], // { gainLog: string, realTime: number, gameTime: number, efficiencyLog: string, timestamp: number }
             infinity: [],
-            eternity: []
+            eternity: [],
+            crystallization: []
         },
         // ------------------------
         settings: {
@@ -133,7 +152,9 @@
             autoSoundEnabled: false,
             bgmEnabled: true,
             seVolumePercent: 50,
-            bgmVolumePercent: 50
+            bgmVolumePercent: 50,
+            resetTransformEffect: true,
+            holdToConfirmReset: true
         },
         devNotes: "", 
         lastUpdate: Date.now(), 
@@ -146,7 +167,17 @@
         crystallizationCount: 0,
         rawCrystallon: 0,
         crystalMass: { goethite: 0, hematite: 0, magnetite: 0, akaganeite: 0 },
-        reactorSettings: { temperature: 20, humidity: 50, ph: 7.0, aeration: 0 },
+        reactorSettings: {
+            temperature: 20,
+            humidity: 50,
+            ph: 7.0,
+            aeration: 0,
+            topotaxyEnabled: false,
+            autoSafeVent: false,
+            autoSurgeEnabled: false,
+            autoSurgeThreshold: 145,
+            phaseCapRatios: { goethite: 100, hematite: 100, magnetite: 100 }
+        },
         // --- v0.1.6.02 Crystallization Gallery ---
         unlockedSculptures: [],
         exhibitionSlots: [null],
@@ -177,11 +208,18 @@
         // --- v0.1.7.02 Step 3: Hydrothermal Overclock & Vent ---
         reactorPressure: 0.0,
         reactorBlowoutPenalty: 0.0,
+        crystalReactorBlowouts: 0,
         reactorSteamBoostTimer: 0.0,
         reactorVentCooldown: 0.0,
         // --- v0.1.7.03 Step 4: Ostwald Warm-Bath Ripening & Seed Bedrock ---
         reactorRipeningActive: false,
         reactorSeedBedrock: { goethite: 0.0, hematite: 0.0, magnetite: 0.0 },
+        // --- v0.1.6.11 Crystal Achievement Tracking Flags (preserved across resets) ---
+        reactorEverSurged: false,
+        reactorMaxSurgeSigma: 0,
+        reactorEverSupercritical: false,
+        reactorEverRipened: false,
+        reactorEverImprinted: false,
         // --- v0.1.7.04 Phase 1: Offline Progress & Infinite Click Scaling ---
         lastOfflineSummary: null,
         lastOfflineSeconds: 0,
@@ -191,12 +229,6 @@
         hasSeenCrystallizationTutorial: false,
         // --- v0.1.7.07 Phase 4: Automation Category Display Control & Clean Separation ---
         totalCrystallizationCount: 0,
-        polishingPowder: 0.0,
-        harmonicEnergy: 0.0,
-        goethiteMass: 0.0,
-        hematiteMass: 0.0,
-        magnetiteMass: 0.0,
-        akaganeite: 0.0,
         // --- v0.1.7 Phase 1: Onboarding & Communication System ---
         lastSeenMajorUpdateVersion: null,
         // --- v0.1.6.09 Phase 2: Dynamic Apprenticeship Guide Tutorial ---
@@ -254,6 +286,18 @@
         deepRestore: (obj) => {
             for (let k in obj) {
                 let val = obj[k];
+                // historyLog は { prestige, infinity, eternity, crystallization } の履歴オブジェクトであり Decimal ではない
+                if (k === 'historyLog') {
+                    if (val && typeof val === 'object' && !(val instanceof Decimal)) {
+                        stateManager.deepRestore(val);
+                    }
+                    continue;
+                }
+                // trialRawPointsLog が null のときは未初期化状態として null のまま保持する
+                if (k === 'trialRawPointsLog' && val === null) {
+                    obj[k] = null;
+                    continue;
+                }
                 const isDecimalKey = k.endsWith('Log') || ['countLog', 'tickCostLog', 'pointsLog', 'prestigePointsLog', 'infinityPointsLog', 'eternityPointsLog', 'sacrificeMultiplierLog'].includes(k);
                 
                 if (isDecimalKey) {
@@ -273,6 +317,10 @@
                         d = new Decimal(-Infinity);
                     }
                     obj[k] = d;
+                } else if (val === "Infinity") {
+                    obj[k] = Infinity;
+                } else if (val === "-Infinity") {
+                    obj[k] = -Infinity;
                 } else if (Array.isArray(val)) {
                     val.forEach(item => { if (item && typeof item === 'object') stateManager.deepRestore(item); });
                 } else if (val && typeof val === 'object') {
@@ -298,6 +346,7 @@
 
             const replacer = (key, value) => {
                 if (key === 'debugMode' || key === 'debugWindowVisible') return undefined;
+                if (key === 'clickHistory') return [];
                 if (value instanceof Decimal) return value.toString();
                 if (value === -Infinity) return "-Infinity";
                 if (value === Infinity) return "Infinity";
@@ -319,9 +368,18 @@
             lastSaveTime = now;
         },
 
+        isFreshSave: false,
+
         loadGame: () => {
             let raw = localStorage.getItem(SAVE_KEY);
-            if (!raw) return false;
+            if (!raw) {
+                stateManager.isFreshSave = true;
+                if (typeof state !== 'undefined' && state) {
+                    state.lastSeenMajorUpdateVersion = '0.1.7';
+                }
+                return false;
+            }
+            stateManager.isFreshSave = false;
             try {
                 let json = "";
                 let trimmed = raw.trim();
@@ -435,13 +493,13 @@
 
                 // マイグレーションとデフォルト値の保証
                 stateMigrations.migrate(loaded, initialState);
-                loaded.version = CURRENT_VERSION; // 常に最新バージョンに更新
 
-                // 論理整合性チェック
+                // 論理整合性チェック (バージョン上書き前に実施)
                 if (!validateSaveState(loaded)) {
                     alert("❌ エラー: セーブデータの論理整合性チェックに失敗しました。不正な値が含まれているためロードを中止します。");
                     return false;
                 }
+                loaded.version = CURRENT_VERSION; // 常に最新バージョンに更新
 
                 // オフライン時間の計算
                 const now = Date.now();
@@ -458,6 +516,7 @@
                     state.storedOfflineTime = Math.min(MAX_STORED, (state.storedOfflineTime || 0) + offlineSec);
                     state.hasOfflineTime = true;
                     state.lastOfflineSeconds = offlineSec;
+                    state.lastOfflineSummary = null;
                 }
 
                 state.lastUpdate = now; 
@@ -479,6 +538,7 @@
         exportSave: () => {
             const replacer = (key, value) => {
                 if (key === 'debugMode' || key === 'debugWindowVisible') return undefined;
+                if (key === 'clickHistory') return [];
                 if (value instanceof Decimal) return value.toString();
                 if (value === -Infinity) return "-Infinity";
                 if (value === Infinity) return "Infinity";
@@ -492,7 +552,7 @@
             return "sbt3_" + compressed;
         },
 
-        importSave: (code) => {
+        importSave: (code, options = {}) => {
             if (!code) return false;
             try {
                 let json = "";
@@ -581,24 +641,62 @@
 
                 // マイグレーションとデフォルト値の保証
                 stateMigrations.migrate(loaded, initialState);
-                loaded.version = CURRENT_VERSION; // 常に最新バージョンに更新
 
-                // 論理バリデーション
+                // 論理バリデーション (バージョン上書き前に実施)
                 if (!validateSaveState(loaded)) {
                     alert("❌ エラー: セーブデータの論理整合性チェックに失敗しました。不正な値が含まれているためロードを中止します。");
                     return false;
                 }
-                Object.assign(window.state, loaded);
+                loaded.version = CURRENT_VERSION; // 常に最新バージョンに更新
+                // 前セッションの残骸がリークしないよう、initialState ベースで window.state を完全置換
+                Object.keys(window.state).forEach(k => { delete window.state[k]; });
+                Object.assign(window.state, initialState, loaded);
                 window.state.debugMode = false;
                 window.state.debugWindowVisible = false;
+                stateManager.isFreshSave = false;
                 
                 // ロード直後に新形式でローカルストレージへ即時強制保存
                 stateManager.saveGame(true);
-                alert("🎉 セーブデータのインポートと新セキュリティ形式への移行が完了しました！");
+                if (!options || !options.silent) {
+                    alert((options && options.customSuccessMessage) || "🎉 セーブデータのインポートと新セキュリティ形式への移行が完了しました！");
+                }
                 return true;
             } catch (e) {
                 console.error("Import failed:", e);
-                alert("❌ セーブデータのインポートに失敗しました。データ形式が正しくないか破損しています。");
+                if (!options || !options.silent) {
+                    alert("❌ セーブデータのインポートに失敗しました。データ形式が正しくないか破損しています。");
+                }
+                return false;
+            }
+        },
+
+        /**
+         * 旧サイト (mmm2025.netlify.app 等) からの URL ハッシュ (#import=...) によるセーブデータ自動引継ぎ
+         */
+        handleHashImport: (options = {}) => {
+            try {
+                const loc = (typeof window !== 'undefined' && window.location) ? window.location : null;
+                if (!loc || !loc.hash || !loc.hash.startsWith('#import=')) return false;
+
+                const rawEncoded = loc.hash.slice('#import='.length);
+                // リロード時の再インポートを防ぐため、取得直後にURLハッシュを除去
+                if (typeof window !== 'undefined' && window.history && typeof window.history.replaceState === 'function') {
+                    window.history.replaceState(null, '', (loc.pathname || '') + (loc.search || ''));
+                }
+                if (!rawEncoded) return false;
+
+                const decoded = decodeURIComponent(rawEncoded);
+                const hasExistingSave = !stateManager.isFreshSave && Boolean(localStorage.getItem(SAVE_KEY));
+                if (hasExistingSave) {
+                    const ok = confirm("📦 旧サイトからのセーブデータを受信しました。\n\n現在のこのブラウザのセーブデータを上書きして引き継ぎますか？\n（※キャンセルすると現在のデータを保持します）");
+                    if (!ok) return false;
+                }
+
+                return stateManager.importSave(decoded, Object.assign({
+                    customSuccessMessage: "🎉 旧サイトからのセーブデータの自動引き継ぎが完了しました！"
+                }, options));
+            } catch (e) {
+                console.error("Hash import failed:", e);
                 return false;
             }
         },

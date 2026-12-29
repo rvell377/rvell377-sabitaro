@@ -6,14 +6,14 @@
     <title>超次元・錆び落とし職人・錆太郎 v0.1.7</title>
     <link rel="icon" href="data:image/x-icon;base64,=">
     <link rel="shortcut icon" href="data:image/x-icon;base64,=">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=20261230b">
 </head>
 <body>
     <div id="crunch-overlay"></div>
 
     <!-- オフライン報告モーダル (v0.1.5 貯蔵システム対応) -->
     <div id="offline-modal" class="modal-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 10000; justify-content: center; align-items: center; backdrop-filter: blur(5px);">
-        <div class="modal-content" style="background: #1a1a1a; padding: 2rem; border-radius: 12px; border: 2px solid var(--color-primary); max-width: 400px; width: 90%; text-align: center; box-shadow: 0 0 30px rgba(0,0,0,0.5);">
+        <div class="modal-content" style="background: #1a1a1a; padding: 2rem; border-radius: 12px; border: 2px solid var(--color-primary); max-width: 400px; width: 90%; text-align: center; box-shadow: 0 0 30px rgba(0,0,0,0.5); box-sizing: border-box; max-height: 88vh; overflow-y: auto;">
             <h2 style="color: var(--color-primary); margin-top: 0;">⏳ 貯蔵された時間</h2>
             <p id="offline-time-text" style="color: #888; font-size: 0.9rem; margin-bottom: 1.5rem;"></p>
             <div id="offline-summary-container" style="display: none; background: rgba(0,0,0,0.4); border-radius: 8px; padding: 12px; margin-bottom: 1.5rem; text-align: left; font-size: 0.85rem; border: 1px solid rgba(255,255,255,0.1);"></div>
@@ -34,7 +34,7 @@
     </div>
 
     <header class="fixed-header">
-        <div class="news-ticker">
+        <div class="news-ticker" id="news-ticker" title="クリックして記事を読む" role="button" tabindex="0">
             <div class="news-content" id="news-ticker-content">
                 超次元・錆太郎 v0.1.7 稼働中！ | 結晶化 (Crystallization) 正式開幕！ | 宇宙の果ての錆まで削り落とせ
             </div>
@@ -48,7 +48,7 @@
                 <div class="points-display"><span id="point-count">0</span> <span id="resource-unit">錆</span></div>
                 <div class="rps-display" id="dynamic-status-line">毎秒(RPS): <span id="rps-count">0</span></div>
             </div>
-            <div style="display: flex; gap: 10px; justify-content: center; margin-top: 4px; align-items: center;">
+            <div class="header-tiny-currencies" style="display: flex; gap: 10px; justify-content: center; margin-top: 4px; align-items: center; flex-wrap: wrap; padding: 0 8px;">
                 <div id="rust-points-tiny" style="color: #f1c40f; font-size: 0.75rem; font-weight: bold; display: none;"></div>
                 <div id="prestige-points-tiny" style="color: var(--color-prestige); font-size: 0.75rem; font-weight: bold;"></div>
                 <div id="infinity-points-tiny" style="color: var(--color-infinity); font-size: 0.75rem; font-weight: bold;"></div>
@@ -253,7 +253,7 @@
             <div id="infinity-tab" class="tab-content">
                 <div style="text-align: center; margin-bottom: 1.5rem;">
                     <button id="break-infinity-btn" class="special-btn" style="background: #e74c3c; color: white; display: none; margin: 0 auto;">
-                        限界突破 (BREAK INFINITY)<br><small>コスト: 100 ∞錆</small>
+                        限界突破 (BREAK INFINITY)<br><small>コスト: 1.00e6 ∞錆</small>
                     </button>
                     <div id="broken-infinity-status" style="display: none; color: #e74c3c; font-weight: bold; margin-top: 5px;">∞ 限界突破済み ∞</div>
                 </div>
@@ -311,8 +311,8 @@
                             <span class="guide-accordion-icon" style="font-size: 0.85rem; color: #888;">▼ クリックで展開</span>
                         </summary>
                         <div class="guide-accordion-body" style="padding-top: 10px; font-size: 0.85rem; line-height: 1.6; color: #ddd; border-top: 1px dashed rgba(162, 107, 253, 0.2); margin-top: 8px;">
-                            <p style="margin: 4px 0;"><b>① 溶質蓄積と環境調律:</b> 粗結晶が溶質として溜まり過飽和度 $\sigma$ が上昇。温度・湿度・pH・曝気弁を動かして目的の結晶相の「適合度（Fitness）」を最大化します。</p>
-                            <p style="margin: 4px 0;"><b>② 結晶サージ (Surge):</b> 過飽和度 $\sigma \ge 100\%$ で「⚡ 結晶サージ発動！」ボタンが点灯。一撃で溶質を結晶化し、研磨粉末を入手できます（150%で自発核生成）。</p>
+                            <p style="margin: 4px 0;"><b>① 溶質蓄積と環境調律:</b> 粗結晶が溶質として溜まり過飽和度 σ が上昇。温度・湿度・pH・曝気弁を動かして目的の結晶相の「適合度（Fitness）」を最大化します。</p>
+                            <p style="margin: 4px 0;"><b>② 結晶サージ (Surge):</b> 過飽和度 σ ≥ 100% で「⚡ 結晶サージ発動！」ボタンが点灯。一撃で溶質を結晶化し、研磨粉末を入手できます（150%で自発核生成）。</p>
                             <p style="margin: 4px 0;"><b>③ 水熱過圧と吹鳴急冷:</b> 100℃以上の蒸気圧で成長速度最大5〜10倍！100%過圧吹鳴（急冷ペナルティ）を避けるため、手動「排気（VENT）」で適正圧力を維持しましょう。</p>
                             <p style="margin: 4px 0;"><b>④ 温浴熟成 ＆ 種母岩:</b> 60〜80℃の温浴モードで不純物を主相へ相転移。母岩刻印で次周以降の恒久倍率を刻み込みます。</p>
                         </div>
@@ -349,7 +349,7 @@
                             <div class="alchemical-slider-group">
                                 <div class="alchemical-slider-header">
                                     <span style="color: var(--text-dim);" title="酸化還元電位(Eh)を制御する気体曝気バルブ。脱気で嫌気性マグネタイトを促進、酸素曝気で好気性ゲータイトを促進します。">🌬️ 曝気バルブ (Aeration Valve)</span>
-                                    <span class="alchemical-badge"><span id="reactor-aeration-val">0</span> %</span>
+                                    <span class="alchemical-badge"><span id="reactor-aeration-val">0%</span></span>
                                 </div>
                                 <input type="range" id="reactor-aeration-slider" class="cryst-meter-slider aeration-slider" min="-100" max="100" step="1" value="0">
                                 <div class="aeration-labels" style="display: flex; justify-content: space-between; font-size: 0.72rem; margin-top: 3px;">
@@ -430,9 +430,9 @@
                                 <button id="btn-trigger-surge" class="btn-crystal-surge" disabled style="flex: 1; min-height: 44px;">
                                     <span id="btn-surge-label">⚡ 結晶サージ (過飽和度 100% で発動可能)</span>
                                 </button>
-                                <div class="cryst-tooltip-help" title="【過飽和パルス ＆ 結晶サージ】&#10;・粗結晶は培養液に毎秒少しずつ溶解し、溶解質が蓄積します。&#10;・飽和閾値（10.0g = 100%）を超えると過飽和状態となり、「結晶サージ」を発動可能になります。&#10;・サージを発動すると蓄積した溶解質が一瞬で全結晶（針鉄・赤鉄・磁鉄）へ急成長し、過飽和度に応じた強力な成長倍率ボーナスと「結晶研磨粉」を獲得できます！&#10;・過飽和度が150%に達すると、放置時も自発核発生によって30%の溶解質が自動析出します。">
+                                <button type="button" id="btn-reactor-help-modal" class="cryst-tooltip-help" title="クリックで培養リアクターの解説を開く">
                                     ℹ️ リアクター解説
-                                </div>
+                                </button>
                             </div>
                         </div>
 
@@ -504,7 +504,7 @@
                                 </div>
                             </div>
 
-                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px;">
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 14px;">
                                 <!-- Column 1: Ostwald Warm-Bath Ripening -->
                                 <div class="ostwald-sub-card" style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255, 215, 0, 0.2); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between;">
                                     <div>
@@ -621,7 +621,7 @@
 
                                 <!-- Akaganeite -->
                                 <div style="background: rgba(0,0,0,0.2); padding: 10px; border-radius: 6px; border-left: 4px solid #9b59b6;">
-                                    <div style="font-weight: bold; color: #9b59b6; margin-bottom: 4px;">アカガネアイト (Akaganeite)</div>
+                                    <div style="font-weight: bold; color: #9b59b6; margin-bottom: 4px;">アカガネイト (Akaganeite)</div>
                                     <div style="font-size: 0.85rem; color: var(--text-dim);">質量: <span id="crystal-mass-akaganeite" style="color: #fff; font-weight: bold;">0.00</span> g</div>
                                     <div style="font-size: 0.85rem; color: var(--text-dim); margin-top: 4px;">適合度: なし</div>
                                 </div>
@@ -722,10 +722,14 @@
                             <span class="guide-accordion-icon" style="font-size: 0.85rem; color: #888;">▼ クリックで展開</span>
                         </summary>
                         <div class="guide-accordion-body" style="padding-top: 10px; font-size: 0.85rem; line-height: 1.6; color: #ddd; border-top: 1px dashed rgba(162, 107, 253, 0.2); margin-top: 8px;">
-                            <p style="margin: 4px 0;"><b>① 彫刻制作（永続保持）:</b> リアクターで育てた結晶質量（針・板・八面体）を消費して彫刻を削り出します。制作した彫刻は結晶化リセット後も消滅しません。</p>
-                            <p style="margin: 4px 0;"><b>② 展示スロットへ配置:</b> 彫刻は展示台座にセットして初めて効果を発揮します（初期1枠、CM達成で最大4枠）。</p>
-                            <p style="margin: 4px 0;"><b>③ 手動手入れ ＆ 研磨粉末:</b> 展示中の彫刻を手動クリックや結晶研磨粉末で磨き上げることで、効果が指数関数的に強化されます（初結晶化後はクリックブレーキ完全撤廃！）。</p>
+                            <p style="margin: 4px 0;"><b>① 彫刻制作（永続保持）:</b> リアクターで育てた結晶質量（針・板・八面体・アカガネイト）を消費して彫刻を削り出します。制作した彫刻は結晶化リセット後も消滅しません。</p>
+                            <p style="margin: 4px 0;"><b>② 展示スロットへ配置:</b> 彫刻は展示台座にセットして初めて効果を発揮します（初期1枠、Study 1 / CM6 / CM8 / Study 92 で拡張可能）。</p>
+                            <p style="margin: 4px 0;"><b>③ 手動手入れ ＆ 粉末研磨:</b> 展示中の彫刻は素材研磨・手動手入れのほか、結晶サージで得られる<b>結晶研磨粉末</b>を消費する「粉末研磨（+100%XP）」で一気に強化できます（研磨粉末は所持しているだけでも結晶化後のクリック倍率を底上げします）。</p>
                             <p style="margin: 4px 0;"><b>④ セット共鳴シナジー:</b> 「冶金学の三位一体」など特定の彫刻を同時展示することで、強力なボーナス効果が追加発動します。</p>
+                            <p style="margin: 6px 0 4px 0; padding-top: 6px; border-top: 1px dashed rgba(162, 107, 253, 0.25);"><b>⑤ 複数種類の結晶を残して素材を集めるコツ:</b><br>
+                            ・リアクター画面の<b>「相別上限配分（Phase Cap）」ボタン（100% / 50% / 34%）</b>で 🟡針 / 🔴板 / ⚫八 の上限比率を設定すると、1種類が総容量を独占するのを防げます。<br>
+                            ・途中で環境パラメータを切り替えても<b>既存の他結晶は消えずに保持</b>され、空き枠へ次の相が成長します（削りたい時のみ個別パージを使用）。<br>
+                            ・<b>各相の育成目安:</b> 🟡針（30℃ / 93% / pH 6.0 / 曝気 +100%）、🔴板（125℃ / 5% / pH 4.0 / 曝気 +10%）、⚫八（70℃ / 95% / pH 10.5 / 曝気 -60%）、⚠️アカガネイト（30℃前後 / 90% / pH 1.0〜2.5 / 曝気 +50〜+100%）。</p>
                         </div>
                     </details>
                     
@@ -754,7 +758,7 @@
                     <!-- Sculpture Catalog Card -->
                     <div class="upgrade-card" style="margin-bottom: 15px;">
                         <h4 style="margin: 0 0 10px 0; color: #a26bfd;">彫刻目録 (Sculpture Catalog)</h4>
-                        <div id="gallery-catalog-container" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 15px;">
+                        <div id="gallery-catalog-container" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 15px;">
                             <!-- Dynamically generated sculpture entries -->
                         </div>
                     </div>
@@ -851,7 +855,7 @@
                     </div>
 
                     <!-- Trials List -->
-                    <div id="cryst-trials-list" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 15px;">
+                    <div id="cryst-trials-list" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 15px;">
                         <!-- JSで動的に生成されます -->
                     </div>
                 </div>
@@ -920,7 +924,7 @@
                     <div style="display: flex; gap: 10px; justify-content: center;">
                         <button class="notation-btn" data-notation="Scientific">Scientific</button>
                         <button class="notation-btn" data-notation="Engineering">Engineering</button>
-                        <button class="notation-btn" data-notation="Standard">Standard</button>
+                        <button class="notation-btn" data-notation="Standard" title="K, M, B, T, Qa, Qi...">Standard</button>
                     </div>
                 </div>
 
@@ -940,6 +944,27 @@
                         <span style="font-size: 0.8rem; color: var(--text-dim); min-width: 60px;">音量調整:</span>
                         <input type="range" id="bgm-volume-slider" min="0" max="100" value="50" style="flex: 1; accent-color: var(--color-infinity);">
                         <span id="bgm-volume-value" style="font-size: 0.8rem; min-width: 35px; text-align: right;">50%</span>
+                    </div>
+                    <div id="bgm-player-row" class="bgm-player-row">
+                        <span id="bgm-now-playing" class="bgm-now-playing">♪ 停止中</span>
+                        <div class="bgm-player-controls">
+                            <select id="bgm-select" class="bgm-select" aria-label="BGMトラック選択">
+                                <option value="">🎲 ランダム再生</option>
+                                <option value="Midnight_Keys.mp3">Midnight Keys</option>
+                                <option value="Momentum_Unbound.mp3">Momentum Unbound</option>
+                                <option value="Morning_Ascent.mp3">Morning Ascent</option>
+                                <option value="Skybound_Meadow.mp3">Skybound Meadow</option>
+                                <option value="The_Glass_Orchard.mp3">The Glass Orchard</option>
+                                <option value="idle_1.mp3">Idle Ambient I</option>
+                                <option value="idle_2.mp3">Idle Ambient II</option>
+                                <option value="synth:Crystal_Lattice">結晶格子の残響 (Crystal Lattice)</option>
+                                <option value="synth:Rust_Horizon">錆色の地平線 (Rust Horizon)</option>
+                                <option value="synth:Hyper_Dimension">超次元ドライブ (Hyper Dimension)</option>
+                                <option value="synth:Amber_Workshop">琥珀の工房 (Amber Workshop)</option>
+                                <option value="synth:Cosmic_Corrosion">星間腐食 (Cosmic Corrosion)</option>
+                            </select>
+                            <button id="bgm-next-btn" class="modern-btn bgm-next-btn" type="button">⏭ 次の曲へ</button>
+                        </div>
                     </div>
 
                     <!-- 効果音設定 (条件付き表示) -->
@@ -973,12 +998,30 @@
                         <button id="toggle-bg-sim-btn" class="shop-btn" style="min-width: 80px;">ON</button>
                     </div>
 
-                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 4px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 4px; margin-bottom: 10px;">
                         <div>
                             <div style="font-size: 0.9rem; font-weight: bold;">右側統計パネルの表示 (Modern)</div>
                             <div style="font-size: 0.7rem; color: #888;">Modernモード時、画面右端に常時統計パネルを表示します。</div>
                         </div>
                         <button id="toggle-side-panel-btn" class="shop-btn" style="min-width: 80px;">ON</button>
+                    </div>
+
+                    <!-- リセット時の錆太郎変身演出 -->
+                    <div id="reset-transform-settings-row" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 4px; margin-bottom: 10px;">
+                        <div>
+                            <div style="font-size: 0.9rem; font-weight: bold;">リセット時の錆太郎変身演出</div>
+                            <div style="font-size: 0.7rem; color: #888;">転生・BIG CRUNCH・結晶化・永久腐食の手動リセット時に錆太郎アイコンが一時変身します。</div>
+                        </div>
+                        <button id="toggle-reset-transform-btn" class="shop-btn option-touch-toggle" style="min-width: 80px;">ON</button>
+                    </div>
+
+                    <!-- リセットボタン長押し必須 (モバイル) -->
+                    <div id="hold-to-confirm-settings-row" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 4px;">
+                        <div>
+                            <div style="font-size: 0.9rem; font-weight: bold;">リセットボタン長押し必須 (モバイル)</div>
+                            <div style="font-size: 0.7rem; color: #888;">モバイルUI時、リセットボタンを1秒長押しで実行します。OFF時は確認なしでワンタップ即時実行します。</div>
+                        </div>
+                        <button id="toggle-hold-confirm-btn" class="shop-btn option-touch-toggle" style="min-width: 80px;">ON</button>
                     </div>
                 </div>
 
@@ -1044,7 +1087,7 @@
 
             <div class="btn-center" style="margin-top: 2rem; text-align: center; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;">
                 <a href="https://forms.gle/bXgWwMnuK3eFLrjA9" target="_blank" rel="noopener noreferrer" class="btn" style="background: rgba(46, 204, 113, 0.2); border: 1px solid #2ecc71; color: #2ecc71; padding: 10px 20px; text-decoration: none; border-radius: 5px; font-weight: bold;">📝 ご意見・バグ報告 ↗</a>
-                <a href="https://mmm2025.netlify.app/" class="btn" style="background: #555; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">MMMホームページに戻る</a>
+                <a href="https://mmm2025.netlify.app/" class="btn" style="background: #555; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">ポータルに戻る</a>
             </div>
         </div>
     </main>
@@ -1148,7 +1191,7 @@
                         🔴 <b>板相 (Hematite)</b>: 高温乾燥・酸性。高い熱耐久性と加速力。<br>
                         ⚫ <b>八相 (Magnetite)</b>: 中温アルカリ・脱気。強大な磁性と自動化の要。</p>
                         <p style="margin-bottom: 4px;"><b>4. 過飽和度 (σ) と結晶サージ:</b><br>
-                        溶質が溜まり過飽和度 $\sigma \ge 100\%$ に達すると<b>「⚡ 結晶サージ」</b>が発動可能！一瞬で大量の結晶を析出させ、貴重な「結晶研磨粉末」を獲得できます。</p>
+                        溶質が溜まり過飽和度 σ ≥ 100% に達すると<b>「⚡ 結晶サージ」</b>が発動可能！一瞬で大量の結晶を析出させ、貴重な「結晶研磨粉末」を獲得できます。</p>
                     </div>
                 </div>
 
@@ -1163,8 +1206,8 @@
                         成長した結晶質量（g）を消費して伝説の彫刻を制作します。クラフトした彫刻は<b>結晶化リセット後も永続保持</b>されます。</p>
                         <p style="margin-bottom: 8px;"><b>2. 展示スロット（Pedestal）への配置:</b><br>
                         彫刻は「展示スロット」にセットすることで初めてその絶大なパッシブ効果（クリック爆増・自動購入加速・IPブースト等）を発動します。</p>
-                        <p style="margin-bottom: 8px;"><b>3. 研磨度（Polishing）による無限スケール:</b><br>
-                        彫刻を手動クリックや結晶研磨粉末で磨き上げることで、効果倍率が何倍にも跳ね上がります（初結晶化後はクリックブレーキが完全撤廃！）。</p>
+                        <p style="margin-bottom: 8px;"><b>3. 研磨度（Polishing）による効果強化:</b><br>
+                        展示中の時間経過・手動研磨・結晶研磨粉末で彫刻を磨き上げると効果倍率が大きく上昇します（通常最大Lv.10、「錆のモニュメント」展示で最大Lv.25）。また、初結晶化後は大気圏ドラッグが撤廃され、結晶化の試練 (CT1〜4) の制覇に応じてクリックブレーキも段階的に緩和されます。</p>
                         <p style="margin-bottom: 4px;"><b>4. 相乗シナジー (Set Resonance):</b><br>
                         「冶金学の三位一体」など、特定の彫刻を組み合わせて同時展示すると特別な共鳴セット効果が覚醒します！</p>
                     </div>
@@ -1182,10 +1225,10 @@
                         <p style="margin-bottom: 8px;"><b>2. 結晶化の試練 (Trials):</b><br>
                         絶対零度や強酸環境など、過酷な制約下で目標錆を目指す試練。制覇すると結晶の「最大許容量（Cap）」が恒久的に拡大されます。</p>
                         <p style="margin-bottom: 4px;"><b>3. 結晶化マイルストーン (CM 1〜10):</b><br>
-                        結晶化回数 または 結晶総質量の蓄積によって自動解除！<br>
-                        ・<b>CM1〜3</b>: 転生PP毎秒自動獲得、オートバイヤー0ms即時化<br>
-                        ・<b>CM4〜5</b>: リセット時の全アップグレード保持、通常無限挑戦(IC 1〜8)自動クリア<br>
-                        ・<b>CM6〜10</b>: 展示枠最大4枠解放、最適環境への自動調圧ボタン、基礎成長速度2.0倍！</p>
+                        結晶化回数・結晶総質量（一部は試練クリア併用）によって自動解除！<br>
+                        ・<b>CM1〜4</b>: 転生PP 10%/秒自動獲得、通常アップグレード100%保持、オートバイヤー間隔短縮〜0ms即時化<br>
+                        ・<b>CM5〜8</b>: 無限アップグレード100%保持、通常無限挑戦 (IC Lv.1〜8) 自動突破（要CT1/CT2）、展示枠最大3枠へ拡張<br>
+                        ・<b>CM9〜10</b>: 最適環境への自動調圧機能、展示枠最大4枠全解放＆全相の基礎成長速度2.0倍（要CT3）！</p>
                     </div>
                 </div>
             </div>
@@ -1221,11 +1264,11 @@
                 <div class="update-highlights-section">
                     <div class="update-highlights-title">✨ 主な新機能・注目ポイント</div>
                     <ul id="update-popup-highlights-list" class="update-highlights-list">
-                        <li>💎 新転生層【結晶化 (Crystallization)】正式解禁 (到達目標 e924.75 錆)</li>
-                        <li>🧪 4次元環境制御【培養リアクター】による3相（針・板・八面体）結晶育成</li>
-                        <li>🏛️ 恒久パッシブ【美術回廊（超次元彫刻）】＆研磨・相乗シナジー</li>
-                        <li>🕸️ 膨大なスキルツリー【結晶格子（Lattice Studies）】全画面展開対応</li>
-                        <li>🛠️ 開発者モードのF12完全分離 ＆ 快適なご意見・バグ報告フォーム新設</li>
+                        <li>💎 新転生層【錆の結晶化 (Crystallization)】正式開幕（到達目標 e924.75 錆）</li>
+                        <li>🧪 培養リアクター完全実装（相別上限配分・自動サージ 100/145/195%・自動安全排気・温浴熟成）</li>
+                        <li>🏛️ 超次元彫刻ギャラリー（ドラッグ＆ドロップ展示・粉末研磨 +100%XP・セット共鳴シナジー）</li>
+                        <li>🕸️ 結晶格子ツリー＆結晶化の試練（CT1〜4）・無限挑戦 IC 6〜10 Lv.6〜8 二段階解禁</li>
+                        <li>🎵 ニュース新聞記事モーダル・BGM 11曲拡充・新実績24種（計131種）＆ 20Hz 高速処理対応</li>
                     </ul>
                 </div>
 
@@ -1262,27 +1305,130 @@
         </div>
     </div>
 
+    <!-- Reactor Guide Help Modal -->
+    <div id="reactor-help-modal" class="modal" style="display: none; z-index: 10025;">
+        <div class="modal-content glass-panel reactor-help-modal-content" style="max-width: 680px; width: 94%; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;">
+            <div class="modal-header" style="border-bottom: 1px solid rgba(162, 107, 253, 0.35); padding-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                <h3 style="margin: 0; color: #c084fc; display: flex; align-items: center; gap: 8px;">
+                    <span>🧪 培養リアクター完全解説 (Reactor Guide)</span>
+                </h3>
+                <button type="button" id="close-reactor-help-modal-btn" class="close-btn" style="background: transparent; border: none; font-size: 1.6rem; cursor: pointer; color: #aaa; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center;" title="閉じる" aria-label="閉じる">&times;</button>
+            </div>
+            <div class="modal-body reactor-help-modal-body" style="display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 10px 14px 4px; font-size: 0.88rem; line-height: 1.6; color: #e8eef5;">
+                <section class="reactor-help-section">
+                    <h4>1. 過飽和パルス ＆ 結晶サージ・自発核発生 (100% / 150%)</h4>
+                    <ul>
+                        <li>粗結晶は培養液へ少しずつ溶解し、過飽和度 (σ) が上昇します（飽和閾値 10.0g = <b>100%</b>）。</li>
+                        <li><b>100% 以上</b>で「⚡ 結晶サージ」が発動可能になり、蓄積した溶解質を一気に全結晶相へ急成長させつつ、彫刻強化に使う<b>「結晶研磨粉」</b>を獲得できます。</li>
+                        <li><b>150%</b> に達すると放置時でも<b>自発核発生</b>が起こり、溶解質の 30% が自動析出して無駄なく成長を続けます。</li>
+                    </ul>
+                </section>
+
+                <section class="reactor-help-section">
+                    <h4>2. 水熱臨界内圧計 ＆ 排気制御・自動安全排気 (100℃超過 / 85〜98% / 吹鳴)</h4>
+                    <ul>
+                        <li>温度が <b>100℃ を超える</b>と水熱内圧が上昇します。内圧 <b>85%〜98%（超臨界領域）</b>を維持すると結晶化速度が <b>x5〜x10</b> に大幅加速します。</li>
+                        <li>内圧が <b>100%（吹鳴限界）</b>に達すると安全弁が吹鳴し、一定時間の成長停止ペナルティが発生します。</li>
+                        <li>手動の<b>排気バルブ</b>で圧力を逃がすと一時的な蒸気ブーストを得られ、<b>自動安全排気</b>をONにすると吹鳴寸前で自動的に圧力を制御します。</li>
+                    </ul>
+                </section>
+
+                <section class="reactor-help-section">
+                    <h4>3. 複数結晶の並行育成（相別上限比率・部分還元・熱トポタキシ ON/OFF）</h4>
+                    <ul>
+                        <li><b>3相均等</b>を選ぶと、針鉄鉱・赤鉄鉱・磁鉄鉱を育てやすい環境に変わり、各相の成長上限が総容量の34%になります。</li>
+                        <li>総容量が埋まっているときは、<b>部分還元</b>で空きを作れます。針鉄鉱を赤鉄鉱に変えずに保つには、<b>熱トポタキシ変換</b>をOFFにします。</li>
+                    </ul>
+                </section>
+
+                <section class="reactor-help-section">
+                    <h4>4. オストワルド熟成 (60〜80℃) ＆ 種結晶岩盤刻印</h4>
+                    <ul>
+                        <li><b>オストワルド熟成</b>をONにして温度を <b>60〜80℃</b> に保つと、不純物（アカガネイト）を徐々に分解し、その50%を現在最も適合度の高い良質結晶相へ再結晶化します。</li>
+                        <li><b>種結晶岩盤刻印</b>は、針鉄鉱・赤鉄鉱・磁鉄鉱の現在量の最大5%ずつを消費します。結晶化リセット後は各相の恒久刻印量の10%から育成を開始し、刻印のない相は0gから始まります。刻印量に応じて恒久成長ボーナスも増えます。</li>
+                    </ul>
+                </section>
+
+                <section class="reactor-help-section">
+                    <h4>5. 各結晶相の最適環境目安表</h4>
+                    <div class="reactor-help-table-wrap">
+                        <table class="reactor-help-table">
+                            <thead>
+                                <tr>
+                                    <th>結晶相</th>
+                                    <th>温度</th>
+                                    <th>湿度</th>
+                                    <th>pH</th>
+                                    <th>曝気 (O₂ / N₂)</th>
+                                    <th>特徴・主な役割</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>🟡 <b>針鉄鉱</b><br><small>Goethite</small></td>
+                                    <td>約 30℃</td>
+                                    <td>約 92.5%</td>
+                                    <td>約 6.0</td>
+                                    <td>好気 (+40〜+100)</td>
+                                    <td>温暖湿潤・弱酸性。基礎生産と針相共鳴の主柱</td>
+                                </tr>
+                                <tr>
+                                    <td>🔴 <b>赤鉄鉱</b><br><small>Hematite</small></td>
+                                    <td>約 125℃</td>
+                                    <td>約 5%</td>
+                                    <td>約 4.0</td>
+                                    <td>微酸化 (-20〜+40)</td>
+                                    <td>高温乾燥・酸性。IP/EP倍率強化と超臨界育成向け</td>
+                                </tr>
+                                <tr>
+                                    <td>🔵 <b>磁鉄鉱</b><br><small>Magnetite</small></td>
+                                    <td>約 70℃</td>
+                                    <td>約 95%</td>
+                                    <td>約 10.5</td>
+                                    <td>脱気 (-40〜-80)</td>
+                                    <td>中温高湿・アルカリ。自動化と八相共鳴の要</td>
+                                </tr>
+                                <tr>
+                                    <td>🟢 <b>アカガネイト</b><br><small>Akaganeite</small></td>
+                                    <td>約 30℃</td>
+                                    <td>約 90%</td>
+                                    <td>3.0 以下</td>
+                                    <td>強酸化 (+側で増)<br>N₂脱気(-50以下)で抑制</td>
+                                    <td>強酸性・好気で発生する不純物。通常は成長阻害だが特定彫刻で活用可能</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+            <div class="modal-footer" style="border-top: 1px solid rgba(255, 255, 255, 0.12); padding-top: 12px; display: flex; justify-content: flex-end;">
+                <button type="button" id="close-reactor-help-footer-btn" class="shop-btn" style="min-width: 100px; min-height: 44px; background: rgba(162, 107, 253, 0.2); border-color: #a26bfd; color: #e8eef5;">閉じる</button>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
-    <script src="break_eternity.js?v=1"></script>
-    <script src="data/database.js?v=1"></script>
-    <script src="core/math_utils.js?v=1"></script>
-    <script src="core/security_utils.js?v=1"></script>
-    <script src="core/state_migrations.js?v=1"></script>
-    <script src="core/state_manager.js?v=1"></script>
-    <script src="core/report_manager.js?v=1"></script>
-    <script src="core/debug_manager.js?v=1"></script>
-    <script src="core/sound_manager.js?v=1"></script>
-    <script src="logic/calc_logic.js?v=1"></script>
-    <script src="logic/game_logic.js?v=1"></script>
-    <script src="logic/crystallization_logic.js?v=1"></script>
-    <script src="logic/challenge_logic.js?v=1"></script>
-    <script src="logic/autobuyer_logic.js?v=1"></script>
-    <script src="ui/ui_formatter.js?v=1"></script>
-    <script src="ui/ui_templates.js?v=1"></script>
-    <script src="ui/ui_mobile.js?v=1"></script>
-    <script src="ui/ui_crystallization.js?v=1"></script>
-    <script src="ui/ui_manager.js?v=1"></script>
-    <script src="main.js?v=1"></script>
+    <script src="break_eternity.js?v=20261230b"></script>
+    <script src="data/database.js?v=20261230b"></script>
+    <script src="core/math_utils.js?v=20261230b"></script>
+    <script src="core/security_utils.js?v=20261230b"></script>
+    <script src="core/state_migrations.js?v=20261230b"></script>
+    <script src="core/state_manager.js?v=20261230b"></script>
+    <script src="core/netlify_migration_bridge.js?v=20261230b"></script>
+    <script src="core/report_manager.js?v=20261230b"></script>
+    <script src="core/debug_manager.js?v=20261230b"></script>
+    <script src="core/sound_manager.js?v=20261230b"></script>
+    <script src="logic/calc_logic.js?v=20261230b"></script>
+    <script src="logic/game_logic.js?v=20261230b"></script>
+    <script src="logic/crystallization_logic.js?v=20261230b"></script>
+    <script src="logic/challenge_logic.js?v=20261230b"></script>
+    <script src="logic/autobuyer_logic.js?v=20261230b"></script>
+    <script src="ui/ui_formatter.js?v=20261230b"></script>
+    <script src="ui/ui_templates.js?v=20261230b"></script>
+    <script src="ui/ui_mobile.js?v=20261230b"></script>
+    <script src="ui/ui_crystallization.js?v=20261230b"></script>
+    <script src="ui/ui_manager.js?v=20261230b"></script>
+    <script src="main.js?v=20261230b"></script>
     <!-- Debug Floating Window -->
     <div id="debug-floating-window" class="dev-only hidden">
         <div class="debug-header" id="debug-drag-handle">
@@ -1319,6 +1465,27 @@
                         <button id="debug-speed-apply-btn" class="debug-btn" style="min-width: 60px;">適用</button>
                     </div>
                     <div class="debug-divider"></div>
+                    <span class="debug-section-title">⏩ シナリオ体験タイムワープ</span>
+                    <div class="debug-row" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;">
+                        <button class="debug-warp-btn debug-btn" data-warp-hours="1">+1h</button>
+                        <button class="debug-warp-btn debug-btn" data-warp-hours="6">+6h</button>
+                        <button class="debug-warp-btn debug-btn" data-warp-hours="24">+24h</button>
+                        <button class="debug-warp-btn debug-btn" data-warp-hours="72">+72h</button>
+                        <button class="debug-warp-btn debug-btn" data-warp-hours="168">+168h</button>
+                    </div>
+                    <div class="debug-input-group" style="margin-top: 4px;">
+                        <input type="number" id="debug-warp-hours-input" class="debug-input" placeholder="カスタム時間 (h)" step="0.5" min="0.1">
+                        <button id="debug-warp-apply-btn" class="debug-btn" style="min-width: 60px;">実行</button>
+                    </div>
+                    <div class="debug-row" style="justify-content: space-between; align-items: center; margin-top: 6px; gap: 6px;">
+                        <label style="display: flex; align-items: center; gap: 5px; font-size: 0.72rem; color: #ddd; cursor: pointer;">
+                            <input type="checkbox" id="debug-warp-autobuy" checked>
+                            ワープ中に強化を自動購入
+                        </label>
+                        <button class="debug-action-btn debug-btn" data-debug-action="undo_warp" style="padding: 4px 8px; font-size: 0.72rem; background: rgba(243, 156, 18, 0.2); border-color: #f39c12;">↩ ワープ前に戻す</button>
+                    </div>
+                    <div id="debug-warp-result" style="margin-top: 6px; padding: 6px 8px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 4px; font-size: 0.7rem; color: #ccc; line-height: 1.45; display: none;"></div>
+                    <div class="debug-divider"></div>
                     <span class="debug-section-title">ステージジャンプ / 進行</span>
                     <div class="debug-row" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;">
                         <button class="debug-action-btn debug-btn" data-debug-action="pre_infinity">Pre Infinity</button>
@@ -1329,17 +1496,26 @@
                         <button class="debug-action-btn debug-btn" data-debug-action="pre_crystallization">Pre Crystallization</button>
                     </div>
                     <div class="debug-divider"></div>
+                    <span class="debug-section-title">一括強化購入 / リセット</span>
+                    <div class="debug-row" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;">
+                        <button class="debug-action-btn debug-btn" data-debug-action="buy_all_normal">通常強化 全購入</button>
+                        <button class="debug-action-btn debug-btn" data-debug-action="buy_all_inf">無限強化 全購入</button>
+                        <button class="debug-action-btn debug-btn" data-debug-action="buy_all_crystal">結晶研究 全購入</button>
+                        <button class="debug-action-btn debug-btn" data-debug-action="buy_all" style="background: rgba(0, 213, 255, 0.2); border-color: #00d5ff;">全層一括購入</button>
+                        <button class="debug-action-btn debug-btn" data-debug-action="reset_upgrades" style="grid-column: 1 / -1; background: rgba(231, 76, 60, 0.15); border-color: rgba(231, 76, 60, 0.5);">強化・研究を全リセット</button>
+                    </div>
+                    <div class="debug-divider"></div>
                     <span class="debug-section-title">デバッグアクション</span>
                     <div class="debug-row" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;">
                         <button class="debug-action-btn debug-btn" data-debug-action="ic_all">IC All</button>
-                        <button class="debug-action-btn debug-btn" data-debug-action="buy_all">全強化取得</button>
                         <button class="debug-action-btn debug-btn" data-debug-action="unlock_ach">全実績解除</button>
                         <button class="debug-action-btn debug-btn" data-debug-action="unlock_ic_5">全IC Lv.5 解禁</button>
                         <button class="debug-action-btn debug-btn" data-debug-action="reset_challenges">全IC 進捗リセット</button>
-                        <div style="display: flex; gap: 4px;">
+                        <div style="display: flex; gap: 4px; grid-column: 1 / -1;">
                             <button class="debug-action-btn debug-btn" data-debug-action="auto_on" style="flex: 1;">Auto ON</button>
                             <button class="debug-action-btn debug-btn" data-debug-action="auto_off" style="flex: 1;">Auto OFF</button>
                         </div>
+                        <button class="debug-action-btn debug-btn" data-debug-action="apply_scenario_auto" style="grid-column: 1 / -1; background: rgba(46, 204, 113, 0.2); border-color: #2ecc71;">🎯 シナリオ推奨オート適用</button>
                     </div>
                 </div>
                 <!-- リソースタブ -->
@@ -1369,7 +1545,7 @@
                     
                     <select id="report-category" style="width: 100%; padding: 6px; background: rgba(0,0,0,0.5); color: white; border: 1px solid rgba(255,255,255,0.15); margin-bottom: 8px; border-radius: 4px; font-family: monospace; font-size: 0.75rem;">
                         <option value="none">問題のカテゴリを選択</option>
-                        <option value="purchase">問題のカテゴリを選択 (ロードエラー)</option>
+                        <option value="load_error">問題のカテゴリを選択 (ロードエラー)</option>
                         <option value="purchase">購入できない</option>
                         <option value="display">表示がおかしい</option>
                         <option value="balance">数値・バランスの異常</option>
@@ -1415,7 +1591,7 @@
         <!-- Overlay Body (Scrollable Container) -->
         <div class="cryst-lattice-overlay-body">
             <!-- Studies Container relocated inside the overlay -->
-            <div id="cryst-studies-container" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 15px;">
+            <div id="cryst-studies-container" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 15px;">
                 <!-- JSで動的に生成されます -->
             </div>
         </div>
@@ -1445,9 +1621,12 @@
                 <button id="tutorial-skip-btn" class="tutorial-btn tutorial-btn-skip">スキップ</button>
                 <button id="tutorial-action-btn" class="tutorial-btn tutorial-btn-action">閉じる</button>
             </div>
+        </div>
+    </div>
+
     <!-- 彫刻展示スロット入替モーダル -->
     <div id="modal-sculpture-replace" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.75); z-index: 10000; justify-content: center; align-items: center;">
-        <div style="background: #1c1c24; border: 2px solid #a26bfd; border-radius: 8px; max-width: 480px; width: 90%; padding: 20px; box-shadow: 0 0 25px rgba(162, 107, 253, 0.5); color: #fff;">
+        <div style="background: #1c1c24; border: 2px solid #a26bfd; border-radius: 8px; max-width: 480px; width: 90%; padding: 20px; box-shadow: 0 0 25px rgba(162, 107, 253, 0.5); color: #fff; box-sizing: border-box; max-height: 88vh; overflow-y: auto;">
             <h3 style="margin-top: 0; color: #a26bfd; display: flex; align-items: center; gap: 8px;">🔄 展示スロットの入替</h3>
             <p id="modal-sculpture-replace-desc" style="font-size: 0.9rem; color: #ccc;">展示スロットが満杯です。交代して展示を解除する彫刻を選択してください：</p>
             <div id="modal-sculpture-replace-list" style="display: flex; flex-direction: column; gap: 10px; margin: 15px 0;">
@@ -1460,7 +1639,7 @@
     </div>
     <!-- 結晶格子プリセット読込確認モーダル -->
     <div id="modal-preset-load-confirm" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.75); z-index: 10000; justify-content: center; align-items: center;">
-        <div style="background: #1c1c24; border: 2px solid #a26bfd; border-radius: 8px; max-width: 460px; width: 90%; padding: 20px; box-shadow: 0 0 25px rgba(162, 107, 253, 0.5); color: #fff;">
+        <div style="background: #1c1c24; border: 2px solid #a26bfd; border-radius: 8px; max-width: 460px; width: 90%; padding: 20px; box-shadow: 0 0 25px rgba(162, 107, 253, 0.5); color: #fff; box-sizing: border-box; max-height: 88vh; overflow-y: auto;">
             <h3 style="margin-top: 0; color: #a26bfd; display: flex; align-items: center; gap: 8px;">⚛️ 結晶格子プリセット読込</h3>
             <p id="modal-preset-load-desc" style="font-size: 0.9rem; color: #ccc; line-height: 1.5;">
                 プリセットを読み込む方法を選択してください：
@@ -1469,10 +1648,62 @@
                 <div style="margin-bottom: 8px;"><b style="color: #e67e22;">【リスペックして適用】</b> 現在の研究を全返還（CP返金）した上で、プリセット通りに再習得します。</div>
                 <div><b style="color: #2ecc71;">【差分のみ追加】</b> 現在の研究を維持したまま、未習得のプリセット研究のみを追加習得します。</div>
             </div>
-            <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 15px;">
+            <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 15px; flex-wrap: wrap;">
                 <button id="modal-preset-cancel-btn" class="modern-btn" style="padding: 7px 14px; background: #555; color: #fff; border: none; border-radius: 4px; cursor: pointer;">キャンセル</button>
                 <button id="modal-preset-diff-btn" class="modern-btn" style="padding: 7px 14px; background: rgba(46, 204, 113, 0.25); border: 1px solid #2ecc71; color: #2ecc71; border-radius: 4px; cursor: pointer; font-weight: bold;">差分のみ追加</button>
                 <button id="modal-preset-respec-btn" class="modern-btn" style="padding: 7px 14px; background: rgba(230, 126, 34, 0.25); border: 1px solid #e67e22; color: #e67e22; border-radius: 4px; cursor: pointer; font-weight: bold;">リスペックして適用</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 超次元錆日報 新聞記事モーダル -->
+    <div id="modal-news-article" class="news-article-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.8); z-index: 10050; justify-content: center; align-items: center; padding: 16px; box-sizing: border-box; backdrop-filter: blur(5px);">
+        <div class="news-article-modal-card" role="dialog" aria-modal="true" aria-labelledby="news-article-headline" style="box-sizing: border-box; max-height: 88vh; overflow-y: auto;">
+            <div class="news-article-masthead">
+                <div class="news-article-masthead-top">
+                    <div class="news-article-masthead-left">
+                        <span id="news-article-edition" class="news-article-edition">超次元公式・朝刊</span>
+                        <span class="news-article-price">定価：10 錆（転生者無料）</span>
+                    </div>
+                    <button id="close-news-article-btn" class="news-article-close-x" type="button" aria-label="閉じる">&times;</button>
+                </div>
+                <div class="news-article-paper-title">超次元錆日報</div>
+                <div class="news-article-paper-subtitle">THE HYPERDIMENSIONAL RUST DAILY</div>
+                <div class="news-article-meta-bar">
+                    <span id="news-article-issue">第0001号</span>
+                    <span id="news-article-date">超次元暦 2026年</span>
+                    <span id="news-article-category" class="news-article-category-badge">特集</span>
+                </div>
+                <div id="news-article-weather" class="news-article-weather">天気：第1工房区 晴れ・微酸化（湿度45%）</div>
+            </div>
+
+            <div class="news-article-content">
+                <h2 id="news-article-headline" class="news-article-headline">見出し</h2>
+                <div id="news-article-subhead" class="news-article-subhead"></div>
+                <p id="news-article-lead" class="news-article-lead"></p>
+                <div id="news-article-body" class="news-article-body"></div>
+
+                <aside id="news-article-column" class="news-article-column-box">
+                    <div id="news-article-column-title" class="news-article-column-title">【編集長コラム】</div>
+                    <p id="news-article-column-text" class="news-article-column-text"></p>
+                    <div id="news-article-reporter" class="news-article-reporter">担当記者</div>
+                </aside>
+
+                <div class="news-article-bottom-strip">
+                    <div class="news-article-market-box">
+                        <div class="news-article-strip-label">【市況・観測データ】</div>
+                        <p id="news-article-market" class="news-article-market-text"></p>
+                    </div>
+                    <div id="news-article-ad" class="news-article-ad-box">
+                        <div id="news-article-ad-title" class="news-article-ad-title">【広告】</div>
+                        <p id="news-article-ad-body" class="news-article-ad-body"></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="news-article-footer">
+                <div id="news-article-read-count" class="news-article-read-count">既読記事: 0 / 0</div>
+                <button id="close-news-article-footer-btn" class="shop-btn news-article-close-btn" type="button">記事を閉じる</button>
             </div>
         </div>
     </div>

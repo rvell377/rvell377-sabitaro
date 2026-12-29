@@ -28,7 +28,7 @@
             const nowTime = virtualTime || Date.now();
             if (layer === 'prestige') {
                 const elapsed = nowTime - state.lastPrestigeTime;
-                if (isAuto && elapsed < 1000) {
+                if (isAuto && elapsed <= 1500) {
                     state.fastPrestigeStreak = (state.fastPrestigeStreak || 0) + 1;
                     if (state.fastPrestigeStreak >= 10 && !state.achievements.includes('ach_77')) {
                         state.achievements.push('ach_77');
@@ -54,7 +54,7 @@
                     state.ach87BoostEndTime = nowTime + 15000;
                 }
             } else if (layer === 'eternity') {
-                if (state.infinityMilestones.includes('inf_mile_50') &&
+                if (Calc.hasInfinityMilestone('inf_mile_50') &&
                     !state.upgrades.includes('mem_echo') &&
                     !state.upgrades.includes('mem_refine') &&
                     !state.upgrades.includes('dim_resonance') &&
@@ -94,8 +94,8 @@
             }
             let startPointsLog = new Decimal(1); 
             if (state.prestigeMilestones.includes('pre_pp_4')) startPointsLog = new Decimal(6);
-            if (Calc.isPostBC() && state.infinityMilestones.includes('inf_mile_1')) startPointsLog = new Decimal(6);
-            if (Calc.isPostBC() && state.infinityMilestones.includes('inf_mile_4')) startPointsLog = new Decimal(10);
+            if (Calc.isPostBC() && Calc.hasInfinityMilestone('inf_mile_1')) startPointsLog = new Decimal(6);
+            if (Calc.isPostBC() && Calc.hasInfinityMilestone('inf_mile_4')) startPointsLog = new Decimal(10);
             if (state.achievements.includes('ach_77')) startPointsLog = startPointsLog.add(5);
 
             if (!state.activeChallenge && !isChallengeStart) {
@@ -107,17 +107,23 @@
             if (layer !== 'sacrifice' && layer !== 'crystallization') {
                 state.pointsLog = startPointsLog;
                 state.pendingPointsLog = new Decimal(-Infinity);
+                if (typeof Calc !== 'undefined' && typeof Calc.syncTrialRawPoints === 'function') {
+                    Calc.syncTrialRawPoints();
+                }
                 state.sacrificeMultiplierLog = new Decimal(0);
                 if (layer === 'infinity' || layer === 'eternity') state.tickReductionCount = 0;
             } else if (layer === 'sacrifice') {
                 // sacrifice（供犠）リセット時は保留中の生産量バッファのみ初期化（保有錆および次元購入数は維持）
                 state.pendingPointsLog = new Decimal(-Infinity);
             }
-            state.lastUpdate = nowTime;
+            if (virtualTime === null && !state.isProcessingOfflineTime) {
+                state.lastUpdate = nowTime;
+            }
             if (layer === 'prestige' || layer === 'emergency_prestige') {
                 if (layer === 'prestige') { state.prestigeCount++; state.totalPrestigeCount++; state.lastPrestigeTime = nowTime; }
                 state.prestigeRealTime = 0; state.prestigeGameTime = 0; state.maxPrestigeGainLog = new Decimal(-Infinity); state.tickReductionCount = 0; state.tickCostLog = new Decimal(3);
-                if (!state.prestigeMilestones.includes('pre_20')) state.upgrades = [];
+                const hasCM3 = state.crystalMilestones && state.crystalMilestones.includes('cryst_mile_3');
+                if (!state.prestigeMilestones.includes('pre_20') && !hasCM3) state.upgrades = [];
                 state.dimensions.forEach((d, i) => { if (!state.infinityUpgrades.includes('inf_keep') || i >= 4) { d.countLog = new Decimal(-Infinity); d.bought = 0; d.costLog = new Decimal(Math.log10(DIMENSION_BASE_COSTS[i])); } });
             } else if (layer === 'infinity') {
                 state.hasUnlockedAutomation = true;
@@ -150,7 +156,8 @@
                 state.prestigeRealTime = 0; state.prestigeGameTime = 0; state.infinityRealTime = 0; state.infinityGameTime = 0;
                 state.dimensions.forEach((d, i) => { d.countLog = new Decimal(-Infinity); d.bought = 0; d.costLog = new Decimal(Math.log10(DIMENSION_BASE_COSTS[i])); });
                 state.tickCostLog = new Decimal(3);
-                if (!state.eternalUpgrades.includes('et_keep_inf')) state.upgrades = (state.eternalCount >= 50) ? state.upgrades : [];
+                const hasCM3 = state.crystalMilestones && state.crystalMilestones.includes('cryst_mile_3');
+                if (!state.eternalUpgrades.includes('et_keep_inf') && !hasCM3) state.upgrades = (state.eternalCount >= 50) ? state.upgrades : [];
             } else if (layer === 'eternity') {
                 state.eternalCount++; state.lastEternityTime = nowTime;
                 state.prestigePointsLog = new Decimal(-Infinity);
@@ -158,10 +165,12 @@
                 if (state.autobuyers && state.autobuyers.prestigeSettings) {
                     state.autobuyers.prestigeSettings.lastPrestigeGainLog = "0";
                 }
-                state.infinityPointsLog = state.achievements.includes('ach_103') ? new Decimal(5) : new Decimal(-Infinity); state.infinityCount = 0; state.isInfinityBroken = false;
+                state.infinityPointsLog = state.achievements.includes('ach_103') ? new Decimal(5) : new Decimal(-Infinity); state.infinityCount = 0; state.isInfinityBroken = Boolean(state.crystalMilestones && state.crystalMilestones.includes('cryst_mile_5'));
                 state.prestigeRealTime = 0; state.prestigeGameTime = 0; state.infinityRealTime = 0; state.infinityGameTime = 0; state.eternityRealTime = 0; state.eternityGameTime = 0;
                 state.dimensions.forEach((d, i) => { d.countLog = new Decimal(-Infinity); d.bought = 0; d.costLog = new Decimal(Math.log10(DIMENSION_BASE_COSTS[i])); });
-                state.tickCostLog = new Decimal(3); state.upgrades = [];
+                state.tickCostLog = new Decimal(3);
+                const hasCM3Et = state.crystalMilestones && state.crystalMilestones.includes('cryst_mile_3');
+                if (!hasCM3Et) state.upgrades = [];
                 if (state.autobuyers && state.autobuyers.crunchSettings) {
                     state.autobuyers.crunchSettings.peakEffLog = new Decimal(-Infinity);
                 }
@@ -284,8 +293,9 @@
                     state.crystalMilestones.push(m.id);
                     updated = true;
 
-                    // CM5: 通常無限挑戦（IC Lv.1〜4）を一括クリア扱い（Lv.5）に設定
+                    // CM5: 通常無限挑戦（IC Lv.1〜4）を一括クリア扱い（Lv.5）＋ 常に無限限界突破(BI)状態を維持
                     if (m.id === 'cryst_mile_5') {
+                        state.isInfinityBroken = true;
                         if (!state.challengeLevels) state.challengeLevels = {};
                         if (!state.challengeMaxLevels) state.challengeMaxLevels = {};
                         if (!state.challengesCompleted) state.challengesCompleted = {};
@@ -302,7 +312,10 @@
                         if (!state.challengeMaxLevels) state.challengeMaxLevels = {};
                         if (!state.challengesCompleted) state.challengesCompleted = {};
                         for (let ic = 5; ic <= 8; ic++) {
-                            const targetLvl = (window.GAME_DATA && GAME_DATA.challenges) ? (GAME_DATA.challenges.find(c => c.id === ic)?.maxLevel || 8) : (ic === 5 ? 8 : 5);
+                            const chObj = (window.GAME_DATA && GAME_DATA.challenges) ? GAME_DATA.challenges.find(c => c.id === ic) : null;
+                            const targetLvl = (typeof Calc !== 'undefined' && typeof Calc.getChallengeMaxLevel === 'function' && chObj)
+                                ? Calc.getChallengeMaxLevel(chObj)
+                                : (chObj ? (chObj.postCrystMaxLevel || chObj.maxLevel || 8) : (ic === 5 ? 8 : 5));
                             state.challengeLevels[ic] = Math.max(state.challengeLevels[ic] || 0, targetLvl);
                             state.challengeMaxLevels[ic] = Math.max(state.challengeMaxLevels[ic] || 0, targetLvl);
                             state.challengesCompleted[ic] = true;
@@ -323,6 +336,10 @@
                     }
                 }
             });
+            // CM5 所持時は既存セーブも含め常に無限限界突破(BI)状態を維持
+            if (state.crystalMilestones && state.crystalMilestones.includes('cryst_mile_5') && !state.isInfinityBroken) {
+                state.isInfinityBroken = true;
+            }
             return updated;
         },
 
@@ -346,6 +363,10 @@
                 }
             }
 
+            if (state.activeCrystalTrial !== null && state.activeCrystalTrial !== undefined) {
+                state.activeCrystalTrial = null;
+                state.trialRawPointsLog = null;
+            }
             state.activeChallenge = chId;
             state.challengeStartTime = now;
             Challenge.applyReset('infinity', true, false);

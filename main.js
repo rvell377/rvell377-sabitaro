@@ -29,11 +29,11 @@ document.addEventListener('DOMContentLoaded', () => {
     // システム起動
     stateManager.loadGame(); 
     initDimensions(); 
-
-    // オフライン追いつき進行の計算 (初期ロード時)
-    if (state.hasOfflineTime && state.lastOfflineSeconds > 60 && typeof Calc !== 'undefined' && typeof Calc.calculateOfflineProgress === 'function') {
-        state.lastOfflineSummary = Calc.calculateOfflineProgress(state.lastOfflineSeconds);
+    if (typeof stateManager.handleHashImport === 'function' && stateManager.handleHashImport()) {
+        initDimensions();
     }
+
+    // オフライン時間は state.storedOfflineTime に貯蔵され、モーダルから高速処理またはスキップ実行時に1回のみ計算される
     
     // uiManagerの存在チェックとリトライ
     const startUI = () => {
@@ -53,49 +53,99 @@ document.addEventListener('DOMContentLoaded', () => {
     startUI();
     
     // --- メインループ用関数 ---
-    let autobuyerTimer = 0;
     let lastCrunchCount = 0;
     let crunchSpeedStatus = 0; // 0: Normal, 1: Fast
+    let crunchRateWindowMs = 0;
+    let crunchRateCount = 0;
+    let uiUpdateAccumulator = 0;
 
-    const tick = (dt, gdt) => {
+    const tick = (dt, gdt, skipMilestones = false) => {
         const now = Date.now();
-        // 統計更新
-        if (window.debugSpeed !== 0) {
-            state.totalRealTime += dt; state.totalGameTime += gdt;
-            state.prestigeRealTime += dt; state.prestigeGameTime += gdt;
-            state.infinityRealTime += dt; state.infinityGameTime += gdt;
-            state.eternityRealTime += dt; state.eternityGameTime += gdt;
-        }
+        const speed = (window.debugSpeed !== undefined ? window.debugSpeed : 1);
+        const isAccelerated = (speed > 1 && !state.isProcessingOfflineTime);
 
-        // 高速処理中かどうかの判定に基づいた基準時間の算出
-        // Date.now() は 1フレーム内で一定なため、高速処理中は gameTime (開始時からの経過秒) をベースにした仮想ミリ秒を使用
-        const virtualNow = state.isProcessingOfflineTime ? (state.startTime + state.totalGameTime * 1000) : now;
+        if (isAccelerated) {
+            const subSteps = Math.min(32, Math.max(1, Math.ceil(gdt / 0.1)));
+            const stepDt = dt / subSteps;
+            const stepGdt = gdt / subSteps;
+            const buyQty = (window.uiManager && window.uiManager.buyQuantity) ? window.uiManager.buyQuantity : '1';
 
-        // 高速BC検知
-        const crunchesThisTick = state.infinityCount - lastCrunchCount;
-        lastCrunchCount = state.infinityCount;
-        crunchSpeedStatus = (crunchesThisTick >= 2) ? 1 : 0;
+            for (let s = 0; s < subSteps; s++) {
+                state.totalRealTime += stepDt; state.totalGameTime += stepGdt;
+                state.prestigeRealTime += stepDt; state.prestigeGameTime += stepGdt;
+                state.infinityRealTime += stepDt; state.infinityGameTime += stepGdt;
+                state.eternityRealTime += stepDt; state.eternityGameTime += stepGdt;
+                state.crystallizationRealTime = (state.crystallizationRealTime || 0) + stepDt;
+                state.crystallizationGameTime = (state.crystallizationGameTime || 0) + stepGdt;
 
-        // 自動購入
-        let interval = 0.05;
-        if (window.debugSpeed !== 0) {
-            autobuyerTimer += dt;
-            if (autobuyerTimer >= interval) {
+                const virtualNow = state.startTime + state.totalGameTime * 1000;
+                if (state.lastCrunchTime > virtualNow) state.lastCrunchTime = virtualNow;
+                if (state.lastPrestigeTime > virtualNow) state.lastPrestigeTime = virtualNow;
+                if (window.gameLogic && window.gameLogic.autobuyerLastRuns) {
+                    const runs = window.gameLogic.autobuyerLastRuns;
+                    for (const k in runs) {
+                        if (runs[k] > virtualNow) runs[k] = virtualNow;
+                    }
+                }
+
+                window.gameLogic.runAutobuyers(buyQty, virtualNow);
+
+                if (window.resetOccurredThisTick) {
+                    window.resetOccurredThisTick = false;
+                } else {
+                    window.gameLogic.produce(stepGdt);
+                }
+            }
+
+            const crunchesThisTick = Math.max(0, state.infinityCount - lastCrunchCount);
+            lastCrunchCount = state.infinityCount;
+            crunchSpeedStatus = (crunchesThisTick >= 2) ? 1 : 0;
+        } else {
+            // 統計更新
+            if (window.debugSpeed !== 0) {
+                state.totalRealTime += dt; state.totalGameTime += gdt;
+                state.prestigeRealTime += dt; state.prestigeGameTime += gdt;
+                state.infinityRealTime += dt; state.infinityGameTime += gdt;
+                state.eternityRealTime += dt; state.eternityGameTime += gdt;
+                state.crystallizationRealTime = (state.crystallizationRealTime || 0) + dt;
+                state.crystallizationGameTime = (state.crystallizationGameTime || 0) + gdt;
+            }
+
+            // 高速処理中かどうかの判定に基づいた基準時間の算出
+            // Date.now() は 1フレーム内で一定なため、高速処理中は gameTime (開始時からの経過秒) をベースにした仮想ミリ秒を使用
+            const virtualNow = state.isProcessingOfflineTime ? (state.startTime + state.totalGameTime * 1000) : now;
+
+            // 自動購入 (50ms/20Hz ループで毎ティック実行し、CM4 0ms や 50ms 自動購入の応答性を最大化)
+            if (window.debugSpeed !== 0) {
                 const buyQty = (window.uiManager && window.uiManager.buyQuantity) ? window.uiManager.buyQuantity : '1';
                 window.gameLogic.runAutobuyers(buyQty, virtualNow);
-                autobuyerTimer = 0;
+            }
+
+            // 高速BC検知 (1秒ローリングウィンドウで 3 BC/秒以上を高速BCとみなす)
+            const crunchesThisTick = Math.max(0, state.infinityCount - lastCrunchCount);
+            lastCrunchCount = state.infinityCount;
+            crunchRateCount += crunchesThisTick;
+            crunchRateWindowMs += dt * 1000;
+            if (crunchRateWindowMs >= 1000) {
+                crunchSpeedStatus = (crunchRateCount >= 3) ? 1 : 0;
+                crunchRateCount = 0;
+                crunchRateWindowMs = 0;
+            } else if (crunchesThisTick >= 2) {
+                crunchSpeedStatus = 1;
+            }
+
+            // 生産ロジック (リセット発生tickでは旧次元の生産混入を防止するためスキップ)
+            if (window.resetOccurredThisTick) {
+                window.resetOccurredThisTick = false;
+            } else {
+                window.gameLogic.produce(gdt);
             }
         }
 
-        // 生産ロジック (リセット発生tickでは旧次元の生産混入を防止するためスキップ)
-        if (window.resetOccurredThisTick) {
-            window.resetOccurredThisTick = false;
-        } else {
-            window.gameLogic.produce(gdt);
+        // マイルストーン監視 (オフライン高速処理中は間引いて CPU 負荷を削減)
+        if (!skipMilestones) {
+            window.gameLogic.checkMilestones();
         }
-
-        // マイルストーン監視
-        window.gameLogic.checkMilestones();
 
         // 状態チェック
         if (crunchSpeedStatus === 0) {
@@ -107,7 +157,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (ch) {
                     const goalLog = window.gameLogic.getChallengeGoalLog(ch.id);
                     const currentLvl = (state.challengeLevels && state.challengeLevels[ch.id]) || 0;
-                    const maxAllowedLvl = ch.maxLevel || ch.goalLogs.length;
+                    const maxAllowedLvl = (window.Calc && typeof Calc.getChallengeMaxLevel === 'function')
+                        ? Calc.getChallengeMaxLevel(ch)
+                        : (ch.maxLevel || ch.goalLogs.length);
                     const elapsed = Date.now() - (state.challengeStartTime || state.startTime || Date.now());
                     if (elapsed >= 200 && decGte(state.pointsLog, goalLog - 1e-12)) {
                         if (!state.challengeLevels) state.challengeLevels = {};
@@ -132,11 +184,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
 
-            // 特定到達点の通知 (高速処理中はスキップ)
-            if (decGte(state.pointsLog, 23) && !state.prestigeMilestones.includes('pre_25') && !state.milestoneNotice23 && !state.isProcessingOfflineTime) {
-                state.milestoneNotice23 = true;
-                alert("【観測】1e25 錆に到達して転生すると、何かが『覚醒』しそうです。");
-            }
+            // (旧1e25到達時ブロッキングalertは削除済み)
         }
     };
 
@@ -157,36 +205,43 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // --- Step 3-3: オフライン高速ループエンジン ---
             if (state.isProcessingOfflineTime && state.storedOfflineTime > 0) {
-                // 1フレームあたりのTicks数 (デフォルト100, デバッグ等で変更可能)
-                const ticksPerFrame = window.offlineProcessingSpeed || 100;
+                // 1フレームあたりのTicks数 (50msループ化に伴いデフォルト50、毎秒1000ティック維持)
+                const ticksPerFrame = window.offlineProcessingSpeed || 50;
                 const stepSize = 0.1; // 1Tickあたり 100ms 固定
                 
                 for (let i = 0; i < ticksPerFrame && state.storedOfflineTime > 0; i++) {
-                    tick(stepSize, stepSize);
+                    const isLastStep = (i === ticksPerFrame - 1) || (state.storedOfflineTime <= stepSize);
+                    const skipMilestones = !isLastStep && (i % 10 !== 9);
+                    tick(stepSize, stepSize, skipMilestones);
                     state.storedOfflineTime -= stepSize;
                 }
                 
                 if (state.storedOfflineTime <= 0) {
                     state.storedOfflineTime = 0;
                     state.isProcessingOfflineTime = false;
+                    window.gameLogic.checkMilestones();
                     console.log("Offline processing finished.");
                 }
             }
 
-            // オートセーブ
-            const saveChance = (crunchSpeedStatus === 1 || state.isProcessingOfflineTime) ? 0.01 : 0.1;
+            // オートセーブ (50msループ化に合わせて確率を半分に調整し頻度維持)
+            const saveChance = (crunchSpeedStatus === 1 || state.isProcessingOfflineTime) ? 0.005 : 0.05;
             if (Math.random() < saveChance) { 
                 if (!window.reportManager || window.reportManager.validateState()) stateManager.saveGame(); 
             }
 
-            // UI更新 (高速処理中はスロットリング)
-            window.uiManager.update(false, crunchSpeedStatus || (state.isProcessingOfflineTime ? 1 : 0));
+            // UI更新 (ロジックは 50ms/20Hz、DOM描画は 100ms/10Hz にスロットリングして負荷据え置き)
+            uiUpdateAccumulator += dt;
+            if (uiUpdateAccumulator >= 0.095) {
+                uiUpdateAccumulator = 0;
+                window.uiManager.update(false, crunchSpeedStatus || (state.isProcessingOfflineTime ? 1 : 0));
+            }
 
         } catch (e) { 
             console.error("Main Loop Error:", e); 
             if (window.sendReport) window.sendReport("crash", e.message, true); 
         }
-    }, 100);
+    }, 50);
 
     // バックグラウンド復帰時の時間貯蔵
     document.addEventListener('visibilitychange', () => {
@@ -200,9 +255,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 state.storedOfflineTime = Math.min(MAX_STORED, (state.storedOfflineTime || 0) + gap);
                 state.hasOfflineTime = true;
                 state.lastOfflineSeconds = gap;
-                if (typeof Calc !== 'undefined' && typeof Calc.calculateOfflineProgress === 'function') {
-                    state.lastOfflineSummary = Calc.calculateOfflineProgress(gap);
-                }
+                state.lastOfflineSummary = null;
                 if (window.uiManager && window.uiManager.showOfflineReport) {
                     uiManager.showOfflineReport();
                 }
@@ -212,13 +265,23 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // ニュース更新
-    const updateNews = () => { 
-        let el = document.getElementById('news-ticker-content'); 
-        if (el) { 
-            el.textContent = GAME_DATA.news[Math.floor(Math.random() * GAME_DATA.news.length)]; 
-            state.newsSeen++; 
-        } 
+    const updateNews = () => {
+        if (!window.GAME_DATA || !Array.isArray(GAME_DATA.news) || GAME_DATA.news.length === 0) return;
+        const idx = Math.floor(Math.random() * GAME_DATA.news.length);
+        const text = GAME_DATA.news[idx];
+        if (window.uiManager && typeof uiManager.setCurrentNews === 'function') {
+            uiManager.setCurrentNews(idx, text);
+        } else {
+            const el = document.getElementById('news-ticker-content');
+            if (el) el.textContent = text;
+        }
+        state.newsSeen++;
+        state.newsDisplayCount = (state.newsDisplayCount || 0) + 1;
     };
+    if (window.uiManager && typeof uiManager.setCurrentNews === 'function' && window.GAME_DATA && Array.isArray(GAME_DATA.news) && GAME_DATA.news.length > 0) {
+        uiManager.setCurrentNews(0, GAME_DATA.news[0]);
+        state.newsDisplayCount = (state.newsDisplayCount || 0) + 1;
+    }
     setInterval(updateNews, 30000);
 
     console.log("System Ready. Logic & UI Decoupled.");

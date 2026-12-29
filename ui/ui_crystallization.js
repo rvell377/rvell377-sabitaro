@@ -5,6 +5,7 @@
 
 (function(window) {
     const uiManager = window.uiManager || {};
+    let isDraggingSculpture = false;
 
     Object.assign(uiManager, {
         updateReactorUI: function() {
@@ -24,14 +25,24 @@
             if (state.activeCrystalTrial === 2) calcPh = 1.0;
             if (state.activeCrystalTrial === 3) calcHum = 0;
 
-            // 1. Update slider values and text labels to match state.reactorSettings
+            // 1. Update slider values, Study 3/83 dynamic ranges, and text labels to match state.reactorSettings
+            const isCrystActive = ((state.crystallizationCount || 0) > 0 || (state.totalCrystallizationCount || 0) > 0);
+            const hasStudy3 = state.unlockedStudies && state.unlockedStudies.includes(3);
+            const hasStudy83 = state.unlockedStudies && state.unlockedStudies.includes(83);
             if (this.elements.reactorTempSlider) {
+                const targetTempMin = hasStudy83 ? -50 : 0;
+                const targetTempMax = hasStudy83 ? 300 : (hasStudy3 ? 200 : 150);
+                if (String(this.elements.reactorTempSlider.min) !== String(targetTempMin)) this.elements.reactorTempSlider.min = String(targetTempMin);
+                if (String(this.elements.reactorTempSlider.max) !== String(targetTempMax)) this.elements.reactorTempSlider.max = String(targetTempMax);
                 const isForced = state.activeCrystalTrial === 1;
                 const isBlowout = state.reactorBlowoutPenalty && state.reactorBlowoutPenalty > 0;
-                this.elements.reactorTempSlider.disabled = isForced || isBlowout;
+                this.elements.reactorTempSlider.disabled = !isCrystActive || isForced || isBlowout;
                 this.elements.reactorTempSlider.value = isForced ? 0 : (isBlowout ? 20 : temp);
                 if (this.elements.reactorTempVal) {
-                    if (isBlowout) {
+                    if (!isCrystActive) {
+                        this.elements.reactorTempVal.textContent = `${temp} (初回結晶化で解放)`;
+                        this.elements.reactorTempVal.style.color = "var(--text-dim)";
+                    } else if (isBlowout) {
                         this.elements.reactorTempVal.textContent = `20℃ (急冷中 ${state.reactorBlowoutPenalty.toFixed(1)}s)`;
                         this.elements.reactorTempVal.style.color = "#ff5252";
                     } else if (isForced) {
@@ -46,27 +57,30 @@
 
             if (this.elements.reactorHumSlider) {
                 const isForced = state.activeCrystalTrial === 3;
-                this.elements.reactorHumSlider.disabled = isForced;
+                this.elements.reactorHumSlider.disabled = !isCrystActive || isForced;
                 this.elements.reactorHumSlider.value = isForced ? 0 : hum;
                 if (this.elements.reactorHumVal) {
-                    this.elements.reactorHumVal.textContent = isForced ? "0 (強制固定)" : hum;
-                    this.elements.reactorHumVal.style.color = isForced ? "#e74c3c" : "";
+                    this.elements.reactorHumVal.textContent = !isCrystActive ? `${hum} (未稼働)` : (isForced ? "0 (強制固定)" : hum);
+                    this.elements.reactorHumVal.style.color = !isCrystActive ? "var(--text-dim)" : (isForced ? "#e74c3c" : "");
                 }
             }
 
             if (this.elements.reactorPhSlider) {
+                const targetPhMin = hasStudy83 ? '0.0' : '1.0';
+                if (String(this.elements.reactorPhSlider.min) !== targetPhMin) this.elements.reactorPhSlider.min = targetPhMin;
                 const isForced = state.activeCrystalTrial === 2;
-                this.elements.reactorPhSlider.disabled = isForced;
+                this.elements.reactorPhSlider.disabled = !isCrystActive || isForced;
                 this.elements.reactorPhSlider.value = isForced ? 1.0 : ph;
                 if (this.elements.reactorPhVal) {
-                    this.elements.reactorPhVal.textContent = isForced ? "1.0 (強制固定)" : ph.toFixed(1);
-                    this.elements.reactorPhVal.style.color = isForced ? "#e74c3c" : "";
+                    this.elements.reactorPhVal.textContent = !isCrystActive ? `${ph.toFixed(1)} (未稼働)` : (isForced ? "1.0 (強制固定)" : ph.toFixed(1));
+                    this.elements.reactorPhVal.style.color = !isCrystActive ? "var(--text-dim)" : (isForced ? "#e74c3c" : "");
                 }
             }
 
             const aerSlider = (this.elements && this.elements.reactorAerationSlider) || document.getElementById('reactor-aeration-slider');
             const aerValEl = (this.elements && this.elements.reactorAerationVal) || document.getElementById('reactor-aeration-val');
             if (aerSlider) {
+                aerSlider.disabled = !isCrystActive;
                 aerSlider.value = aer;
                 if (aer > 15) {
                     aerSlider.classList.add('oxidizing');
@@ -251,7 +265,8 @@
             // 8. Thermal Topotaxy indicator & Steam Pressure display
             const topotaxyBanner = document.getElementById('topotaxy-active-banner');
             const protectedBedrock = Math.max(5.0, ((state.crystalMass && state.crystalMass.goethite) || 0) * 0.15);
-            const isTopotaxyActive = (calcTemp >= 130.0 && ((state.crystalMass && state.crystalMass.goethite) || 0) > protectedBedrock);
+            const isTopotaxyEnabled = !!(state.reactorSettings && state.reactorSettings.topotaxyEnabled === true);
+            const isTopotaxyActive = (isTopotaxyEnabled && calcTemp >= 130.0 && ((state.crystalMass && state.crystalMass.goethite) || 0) > protectedBedrock);
             if (topotaxyBanner) {
                 topotaxyBanner.style.display = isTopotaxyActive ? 'block' : 'none';
             }
@@ -320,12 +335,24 @@
             const surgeBtn = document.getElementById('btn-trigger-surge');
             const surgeLabel = document.getElementById('btn-surge-label');
             if (surgeBtn) {
-                if (supersatVal >= 100.0) {
+                const totalMassForSurge = (typeof Calc !== 'undefined' && typeof Calc.getTotalCrystalMass === 'function')
+                    ? Calc.getTotalCrystalMass()
+                    : ((state.crystalMass ? ((state.crystalMass.goethite || 0) + (state.crystalMass.hematite || 0) + (state.crystalMass.magnetite || 0) + (state.crystalMass.akaganeite || 0)) : 0));
+                const capForSurge = state.crystalMassCap !== undefined ? state.crystalMassCap : 200.0;
+                const remainingCapForSurge = Math.max(0, capForSurge - totalMassForSurge);
+
+                if (remainingCapForSurge <= 0) {
+                    surgeBtn.disabled = true;
+                    surgeBtn.classList.remove('ready');
+                    if (surgeLabel) {
+                        surgeLabel.textContent = '⚠️ 結晶質量上限のため獲得量 0';
+                    }
+                } else if (supersatVal >= 100.0) {
                     surgeBtn.disabled = false;
                     surgeBtn.classList.add('ready');
                     const bonusMult = 1 + Math.pow(Math.min(200.0, supersatVal) / 100.0, 1.8) * 0.75;
                     const bonusPct = Math.round((bonusMult - 1) * 100);
-                    const estMass = dissolvedSolute * bonusMult;
+                    const estMass = Math.min(remainingCapForSurge, dissolvedSolute * bonusMult);
                     const estPowder = Math.floor(estMass * 0.1);
                     if (surgeLabel) {
                         surgeLabel.textContent = `⚡ 結晶サージ発動！ (+${bonusPct}% 成長 / 研磨粉 +${estPowder})`;
@@ -499,7 +526,8 @@
                     ripeningText.textContent = '✨ 温浴熟成稼働中';
                 } else {
                     ripeningBadge.className = 'ripening-status-badge standby';
-                    ripeningText.textContent = '⏸️ 待機中 (温度不適合)';
+                    const hasAkaForRipening = ((state.crystalMass && state.crystalMass.akaganeite) || 0) > 0.001;
+                    ripeningText.textContent = !hasAkaForRipening ? '⏸️ 待機中 (アカガネイトなし)' : '⏸️ 待機中 (温度不適合)';
                 }
             }
 
@@ -535,9 +563,7 @@
             }
 
             // Seed Bedrock values update
-            const seedG = (state.reactorSeedBedrock && typeof state.reactorSeedBedrock.goethite === 'number') ? state.reactorSeedBedrock.goethite : 0.0;
-            const seedH = (state.reactorSeedBedrock && typeof state.reactorSeedBedrock.hematite === 'number') ? state.reactorSeedBedrock.hematite : 0.0;
-            const seedM = (state.reactorSeedBedrock && typeof state.reactorSeedBedrock.magnetite === 'number') ? state.reactorSeedBedrock.magnetite : 0.0;
+            const { goethite: seedG, hematite: seedH, magnetite: seedM } = Calc.getSeedBedrockMass();
 
             const seedGoethiteVal = (this.elements && this.elements.seedGoethiteVal) || document.getElementById('seed-goethite-val');
             const seedHematiteVal = (this.elements && this.elements.seedHematiteVal) || document.getElementById('seed-hematite-val');
@@ -554,9 +580,8 @@
 
             const seedInitialMassVal = (this.elements && this.elements.seedInitialMassVal) || document.getElementById('seed-initial-mass-val');
             if (seedInitialMassVal) {
-                const totalSeed = seedG + seedH + seedM;
-                const nextInitial = totalSeed * 0.1;
-                seedInitialMassVal.textContent = `${nextInitial.toFixed(1)}g (合計刻印 ${totalSeed.toFixed(1)}g)`;
+                const { goethite, hematite, magnetite } = Calc.getNextCrystallizationCrystalMass();
+                seedInitialMassVal.textContent = `針鉄鉱 ${goethite.toFixed(1)}g / 赤鉄鉱 ${hematite.toFixed(1)}g / 磁鉄鉱 ${magnetite.toFixed(1)}g`;
             }
 
             // Seed Bedrock Imprint Button
@@ -590,6 +615,276 @@
                 const hasCM9 = state.crystalMilestones && state.crystalMilestones.includes('cryst_mile_9');
                 autoTuneContainer.style.display = hasCM9 ? 'block' : 'none';
             }
+
+            // Phase 2A: Multi-Crystal Coexistence & Safe Environment Controls
+            if (typeof this.updateMultiCrystalControlsUI === 'function') {
+                this.updateMultiCrystalControlsUI(isCrystActive);
+            }
+        },
+
+        ensureMultiCrystalControls: function() {
+            let container = document.getElementById('reactor-multi-crystal-controls');
+            if (container) return container;
+
+            const reactorTab = document.getElementById('cryst-subtab-reactor');
+            if (!reactorTab) return null;
+
+            container = document.createElement('div');
+            container.id = 'reactor-multi-crystal-controls';
+            container.className = 'upgrade-card';
+            container.style.cssText = 'margin: 14px 0; padding: 14px; background: rgba(20, 14, 34, 0.85); border: 1px solid rgba(162, 107, 253, 0.45); border-radius: 10px;';
+
+            container.innerHTML = `
+                <h4 style="margin: 0 0 10px 0; color: #c084fc; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+                    <span>🧬 多相共存・安全運転コントロール</span>
+                </h4>
+                <p style="margin: 0 0 12px; font-size: 0.85rem; line-height: 1.5;">
+                    <strong>3種類を同時に育てる</strong>には「3相均等」を選びます。各相の成長上限が総容量の34%になり、ほかの相にも空きが残ります。針鉄鉱の相転移を防ぐには「熱トポタキシ変換」をOFFにします。
+                </p>
+                <div style="margin-bottom: 12px;">
+                    <div style="font-size: 0.8rem; color: var(--text-dim); margin-bottom: 6px;">⚡ クイック環境プリセット</div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px;">
+                        <button type="button" id="btn-reactor-preset-goethite" data-preset="goethite" class="reactor-action-btn" style="min-height: 44px; padding: 6px 8px; font-size: 0.82rem; font-weight: bold; background: linear-gradient(135deg, rgba(241,196,15,0.22), rgba(0,0,0,0.45)); border: 1px solid #f1c40f; color: #f1c40f; border-radius: 6px; cursor: pointer;">針鉄</button>
+                        <button type="button" id="btn-reactor-preset-hematite" data-preset="hematite" class="reactor-action-btn" style="min-height: 44px; padding: 6px 8px; font-size: 0.82rem; font-weight: bold; background: linear-gradient(135deg, rgba(231,76,60,0.22), rgba(0,0,0,0.45)); border: 1px solid #e74c3c; color: #e74c3c; border-radius: 6px; cursor: pointer;">赤鉄</button>
+                        <button type="button" id="btn-reactor-preset-magnetite" data-preset="magnetite" class="reactor-action-btn" style="min-height: 44px; padding: 6px 8px; font-size: 0.82rem; font-weight: bold; background: linear-gradient(135deg, rgba(52,152,219,0.22), rgba(0,0,0,0.45)); border: 1px solid #3498db; color: #3498db; border-radius: 6px; cursor: pointer;">磁鉄</button>
+                        <button type="button" id="btn-reactor-preset-balanced" data-preset="balanced" class="reactor-action-btn" style="min-height: 44px; padding: 6px 8px; font-size: 0.82rem; font-weight: bold; background: linear-gradient(135deg, rgba(162,107,253,0.28), rgba(0,0,0,0.45)); border: 1px solid #a26bfd; color: #e0c3fc; border-radius: 6px; cursor: pointer;">3相均等</button>
+                    </div>
+                </div>
+                <div style="margin-bottom: 12px;">
+                    <div style="font-size: 0.8rem; color: var(--text-dim); margin-bottom: 6px;">🛡️ 安全運転・相転移スイッチ</div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px;">
+                        <button type="button" id="btn-toggle-topotaxy" class="reactor-action-btn" style="min-height: 44px; padding: 8px 10px; font-size: 0.82rem; font-weight: bold; border-radius: 6px; cursor: pointer;">熱トポタキシ変換: OFF</button>
+                        <button type="button" id="btn-toggle-auto-safe-vent" class="reactor-action-btn" style="min-height: 44px; padding: 8px 10px; font-size: 0.82rem; font-weight: bold; border-radius: 6px; cursor: pointer;">自動安全排気: OFF</button>
+                    </div>
+                </div>
+                <div style="margin-bottom: 12px;">
+                    <div style="font-size: 0.8rem; color: var(--text-dim); margin-bottom: 6px;">⚡ 自動結晶サージ (Auto-Surge)</div>
+                    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+                        <button type="button" id="btn-toggle-auto-surge" class="reactor-action-btn" style="min-height: 44px; padding: 8px 12px; font-size: 0.82rem; font-weight: bold; border-radius: 6px; cursor: pointer; flex: 1 1 180px;">⚡ 自動結晶サージ: OFF</button>
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            <span style="font-size: 0.78rem; color: var(--text-dim);">閾値:</span>
+                            <button type="button" class="btn-auto-surge-thresh" data-thresh="100" style="min-height: 44px; min-width: 54px; padding: 4px 10px; font-size: 0.8rem; font-weight: bold; border-radius: 6px; cursor: pointer;">100%</button>
+                            <button type="button" class="btn-auto-surge-thresh" data-thresh="145" style="min-height: 44px; min-width: 54px; padding: 4px 10px; font-size: 0.8rem; font-weight: bold; border-radius: 6px; cursor: pointer;">145%</button>
+                            <button type="button" class="btn-auto-surge-thresh" data-thresh="195" style="min-height: 44px; min-width: 54px; padding: 4px 10px; font-size: 0.8rem; font-weight: bold; border-radius: 6px; cursor: pointer;">195%</button>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <div style="font-size: 0.8rem; color: var(--text-dim); margin-bottom: 6px;">📊 相別上限配分 (%) ＆ 質量還元 (80%粗結晶回収)</div>
+                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                        ${[
+                            { key: 'goethite', label: '針鉄鉱 (Goethite)', color: '#f1c40f' },
+                            { key: 'hematite', label: '赤鉄鉱 (Hematite)', color: '#e74c3c' },
+                            { key: 'magnetite', label: '磁鉄鉱 (Magnetite)', color: '#3498db' }
+                        ].map(p => `
+                            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 8px; background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px;">
+                                <span style="font-size: 0.82rem; font-weight: bold; color: ${p.color}; min-width: 125px;">${p.label}</span>
+                                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px;">
+                                    ${[100, 50, 34].map(pct => `
+                                        <button type="button" class="btn-phase-cap-ratio" data-phase="${p.key}" data-ratio="${pct}" style="min-height: 44px; min-width: 52px; padding: 4px 8px; font-size: 0.78rem; font-weight: bold; border-radius: 6px; cursor: pointer;">${pct}%</button>
+                                    `).join('')}
+                                    <button type="button" class="btn-reclaim-phase" data-phase="${p.key}" style="min-height: 44px; padding: 4px 10px; font-size: 0.78rem; font-weight: bold; background: rgba(255, 159, 67, 0.18); border: 1px solid rgba(255, 159, 67, 0.7); color: #ffbe76; border-radius: 6px; cursor: pointer;">25%還元(空き確保)</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+
+            const grid = reactorTab.querySelector('.upgrade-grid');
+            if (grid && grid.parentNode === reactorTab) {
+                reactorTab.insertBefore(container, grid);
+            } else {
+                reactorTab.appendChild(container);
+            }
+
+            const self = this;
+            const isReactorReady = () => ((state.crystallizationCount || 0) > 0 || (state.totalCrystallizationCount || 0) > 0);
+            const saveNow = () => {
+                if (typeof saveGame === 'function') {
+                    saveGame();
+                } else if (window.stateManager && typeof window.stateManager.saveGame === 'function') {
+                    window.stateManager.saveGame();
+                }
+            };
+
+            container.querySelectorAll('[data-preset]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (!isReactorReady()) return;
+                    const presetId = btn.getAttribute('data-preset');
+                    if (window.Action && typeof Action.applyReactorPreset === 'function') {
+                        if (Action.applyReactorPreset(presetId)) {
+                            self.updateReactorUI();
+                        }
+                    }
+                });
+            });
+
+            const topoBtn = container.querySelector('#btn-toggle-topotaxy');
+            if (topoBtn) {
+                topoBtn.addEventListener('click', () => {
+                    if (!isReactorReady() || !state.reactorSettings) return;
+                    state.reactorSettings.topotaxyEnabled = !(state.reactorSettings.topotaxyEnabled === true);
+                    if (window.SoundManager && typeof SoundManager.play === 'function') SoundManager.play('click');
+                    saveNow();
+                    self.updateReactorUI();
+                });
+            }
+
+            const ventBtn = container.querySelector('#btn-toggle-auto-safe-vent');
+            if (ventBtn) {
+                ventBtn.addEventListener('click', () => {
+                    if (!isReactorReady() || !state.reactorSettings) return;
+                    state.reactorSettings.autoSafeVent = !(state.reactorSettings.autoSafeVent === true);
+                    if (window.SoundManager && typeof SoundManager.play === 'function') SoundManager.play('click');
+                    saveNow();
+                    self.updateReactorUI();
+                });
+            }
+
+            const autoSurgeBtn = container.querySelector('#btn-toggle-auto-surge');
+            if (autoSurgeBtn) {
+                autoSurgeBtn.addEventListener('click', () => {
+                    if (!isReactorReady() || !state.reactorSettings) return;
+                    state.reactorSettings.autoSurgeEnabled = !(state.reactorSettings.autoSurgeEnabled === true);
+                    if (window.SoundManager && typeof SoundManager.play === 'function') SoundManager.play('click');
+                    saveNow();
+                    self.updateReactorUI();
+                });
+            }
+
+            container.querySelectorAll('.btn-auto-surge-thresh').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (!isReactorReady() || !state.reactorSettings) return;
+                    const thresh = Number(btn.getAttribute('data-thresh'));
+                    if ([100, 145, 195].includes(thresh)) {
+                        state.reactorSettings.autoSurgeThreshold = thresh;
+                        if (window.SoundManager && typeof SoundManager.play === 'function') SoundManager.play('click');
+                        saveNow();
+                        self.updateReactorUI();
+                    }
+                });
+            });
+
+            container.querySelectorAll('.btn-phase-cap-ratio').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (!isReactorReady() || !state.reactorSettings) return;
+                    const phase = btn.getAttribute('data-phase');
+                    const ratio = Number(btn.getAttribute('data-ratio'));
+                    if (!state.reactorSettings.phaseCapRatios || typeof state.reactorSettings.phaseCapRatios !== 'object') {
+                        state.reactorSettings.phaseCapRatios = { goethite: 100, hematite: 100, magnetite: 100 };
+                    }
+                    state.reactorSettings.phaseCapRatios[phase] = ratio;
+                    if (window.SoundManager && typeof SoundManager.play === 'function') SoundManager.play('click');
+                    saveNow();
+                    self.updateReactorUI();
+                });
+            });
+
+            container.querySelectorAll('.btn-reclaim-phase').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (!isReactorReady()) return;
+                    const phase = btn.getAttribute('data-phase');
+                    if (window.Action && typeof Action.reclaimCrystalMass === 'function') {
+                        const res = Action.reclaimCrystalMass(phase, 0.25);
+                        if (res && res.success && window.uiManager && typeof window.uiManager.showToast === 'function') {
+                            const names = { goethite: '針鉄鉱', hematite: '赤鉄鉱', magnetite: '磁鉄鉱' };
+                            window.uiManager.showToast({
+                                name: `♻️ ${names[phase] || phase} 25%還元完了`,
+                                icon: '♻️',
+                                desc: `${res.dissolved.toFixed(2)}g を溶解し、粗結晶 +${res.reclaimedRaw.toFixed(2)} を回収しました。`
+                            });
+                        }
+                        self.updateReactorUI();
+                    }
+                });
+            });
+
+            return container;
+        },
+
+        updateMultiCrystalControlsUI: function(isCrystActive) {
+            const container = this.ensureMultiCrystalControls();
+            if (!container || !state.reactorSettings) return;
+
+            const isReady = Boolean(isCrystActive);
+            const topoOn = state.reactorSettings.topotaxyEnabled === true;
+            const autoVentOn = state.reactorSettings.autoSafeVent === true;
+            const ratios = (state.reactorSettings.phaseCapRatios && typeof state.reactorSettings.phaseCapRatios === 'object')
+                ? state.reactorSettings.phaseCapRatios
+                : { goethite: 100, hematite: 100, magnetite: 100 };
+
+            container.querySelectorAll('[data-preset]').forEach(btn => {
+                btn.disabled = !isReady;
+                btn.style.opacity = isReady ? '1' : '0.45';
+            });
+
+            const topoBtn = container.querySelector('#btn-toggle-topotaxy');
+            if (topoBtn) {
+                topoBtn.disabled = !isReady;
+                topoBtn.textContent = topoOn ? '熱トポタキシ変換: ON (130℃+変換)' : '熱トポタキシ変換: OFF (針鉄鉱保護)';
+                topoBtn.style.background = topoOn ? 'rgba(231, 76, 60, 0.35)' : 'rgba(255, 255, 255, 0.06)';
+                topoBtn.style.border = topoOn ? '1px solid #e74c3c' : '1px solid rgba(255, 255, 255, 0.25)';
+                topoBtn.style.color = topoOn ? '#ff9f95' : '#ccc';
+                topoBtn.style.opacity = isReady ? '1' : '0.45';
+            }
+
+            const ventBtn = container.querySelector('#btn-toggle-auto-safe-vent');
+            if (ventBtn) {
+                ventBtn.disabled = !isReady;
+                ventBtn.textContent = autoVentOn ? '自動安全排気: ON (88%自動排気)' : '自動安全排気: OFF';
+                ventBtn.style.background = autoVentOn ? 'rgba(46, 204, 113, 0.3)' : 'rgba(255, 255, 255, 0.06)';
+                ventBtn.style.border = autoVentOn ? '1px solid #2ecc71' : '1px solid rgba(255, 255, 255, 0.25)';
+                ventBtn.style.color = autoVentOn ? '#a3f7bf' : '#ccc';
+                ventBtn.style.opacity = isReady ? '1' : '0.45';
+            }
+
+            const autoSurgeOn = state.reactorSettings.autoSurgeEnabled === true;
+            const autoSurgeThresh = [100, 145, 195].includes(state.reactorSettings.autoSurgeThreshold)
+                ? state.reactorSettings.autoSurgeThreshold
+                : 145;
+
+            const autoSurgeBtn = container.querySelector('#btn-toggle-auto-surge');
+            if (autoSurgeBtn) {
+                autoSurgeBtn.disabled = !isReady;
+                autoSurgeBtn.textContent = autoSurgeOn
+                    ? `⚡ 自動結晶サージ: ON (${autoSurgeThresh}%発動)`
+                    : '⚡ 自動結晶サージ: OFF';
+                autoSurgeBtn.style.background = autoSurgeOn ? 'rgba(241, 196, 15, 0.28)' : 'rgba(255, 255, 255, 0.06)';
+                autoSurgeBtn.style.border = autoSurgeOn ? '1px solid #f1c40f' : '1px solid rgba(255, 255, 255, 0.25)';
+                autoSurgeBtn.style.color = autoSurgeOn ? '#ffeaa7' : '#ccc';
+                autoSurgeBtn.style.opacity = isReady ? '1' : '0.45';
+            }
+
+            container.querySelectorAll('.btn-auto-surge-thresh').forEach(btn => {
+                const thresh = Number(btn.getAttribute('data-thresh'));
+                const isSelected = autoSurgeThresh === thresh;
+                btn.disabled = !isReady;
+                btn.style.background = isSelected ? 'rgba(241, 196, 15, 0.38)' : 'rgba(255, 255, 255, 0.06)';
+                btn.style.border = isSelected ? '1px solid #f1c40f' : '1px solid rgba(255, 255, 255, 0.2)';
+                btn.style.color = isSelected ? '#fff' : '#bbb';
+                btn.style.opacity = isReady ? '1' : '0.45';
+            });
+
+            container.querySelectorAll('.btn-phase-cap-ratio').forEach(btn => {
+                const phase = btn.getAttribute('data-phase');
+                const ratio = Number(btn.getAttribute('data-ratio'));
+                const current = (typeof ratios[phase] === 'number' && Number.isFinite(ratios[phase])) ? ratios[phase] : 100;
+                const isSelected = Math.round(current) === ratio;
+                btn.disabled = !isReady;
+                btn.style.background = isSelected ? 'rgba(162, 107, 253, 0.42)' : 'rgba(255, 255, 255, 0.06)';
+                btn.style.border = isSelected ? '1px solid #c084fc' : '1px solid rgba(255, 255, 255, 0.2)';
+                btn.style.color = isSelected ? '#fff' : '#bbb';
+                btn.style.opacity = isReady ? '1' : '0.45';
+            });
+
+            container.querySelectorAll('.btn-reclaim-phase').forEach(btn => {
+                const phase = btn.getAttribute('data-phase');
+                const mass = (state.crystalMass && state.crystalMass[phase]) || 0;
+                const canReclaim = isReady && mass > 0.0001;
+                btn.disabled = !canReclaim;
+                btn.style.opacity = canReclaim ? '1' : '0.45';
+            });
         },
 
         drawTernaryPlot: function(temp, hum, ph, aer) {
@@ -715,6 +1010,7 @@
                 row.style.display = 'flex';
                 row.style.justifyContent = 'space-between';
                 row.style.alignItems = 'center';
+                row.style.gap = '10px';
                 row.style.background = 'rgba(255, 255, 255, 0.05)';
                 row.style.padding = '10px 14px';
                 row.style.borderRadius = '6px';
@@ -723,9 +1019,9 @@
                 row.innerHTML = `
                     <div>
                         <div style="font-weight: bold; color: #e0d0ff; font-size: 0.95rem;">台座 #${slotIdx + 1}: ${curName}</div>
-                        <div style="font-size: 0.8rem; color: var(--text-dim); margin-top: 2px;">${curSc ? curSc.effect : '（空き台座）'}</div>
+                        <div style="font-size: 0.8rem; color: var(--text-dim); margin-top: 2px;">${curSc ? (curSc.effectDesc || curSc.desc || '') : '（空き台座）'}</div>
                     </div>
-                    <button class="modern-btn replace-slot-btn" style="padding: 6px 14px; background: #a26bfd; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; transition: background 0.2s;">ここに展示</button>
+                    <button class="modern-btn replace-slot-btn" style="padding: 6px 14px; background: #a26bfd; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; transition: background 0.2s; flex-shrink: 0; white-space: nowrap; min-height: 44px;">ここに展示</button>
                 `;
 
                 const btn = row.querySelector('.replace-slot-btn');
@@ -741,7 +1037,7 @@
                                     name: `🔄 展示交代: ${newName}`,
                                     icon: '🏛️',
                                     desc: `台座 #${slotIdx + 1} に「${newName}」を展示しました！`,
-                                    effect: newSc ? newSc.effect : ''
+                                    effect: newSc ? (newSc.effectDesc || newSc.desc || '') : ''
                                 });
                             }
                         }
@@ -755,10 +1051,16 @@
                     modal.style.display = 'none';
                 };
             }
+            modal.onclick = (e) => {
+                if (e.target === modal) {
+                    modal.style.display = 'none';
+                }
+            };
             modal.style.display = 'flex';
         },
 
         updateGalleryUI: function() {
+            if (isDraggingSculpture) return;
             if (typeof Calc !== 'undefined' && typeof Calc.ensureExhibitionSlots === 'function') {
                 Calc.ensureExhibitionSlots();
             }
@@ -776,7 +1078,7 @@
             state.exhibitionSlots.forEach((sculptureId, slotIdx) => {
                 if (sculptureId === null) {
                     slotsHTML += `
-                        <div class="gallery-pedestal-card" style="border-style: dashed; border-color: rgba(212, 175, 55, 0.3); background: rgba(10, 8, 15, 0.5); justify-content: center; align-items: center; min-height: 140px;">
+                        <div class="gallery-pedestal-card" data-slot-idx="${slotIdx}" style="border-style: dashed; border-color: rgba(212, 175, 55, 0.3); background: rgba(10, 8, 15, 0.5); justify-content: center; align-items: center; min-height: 140px;">
                             <div style="color: rgba(212, 175, 55, 0.6); font-size: 1.5rem; margin-bottom: 6px;">🏛️</div>
                             <div style="color: var(--text-dim); font-size: 0.85rem; font-weight: bold;">[ 空き展示台座 ]</div>
                             <div style="font-size: 0.72rem; color: #666; margin-top: 4px;">目録から彫刻を展示可能</div>
@@ -785,12 +1087,17 @@
                 } else {
                     const sculpture = GAME_DATA.sculptures.find(s => s.id === sculptureId);
                     const displayName = sculpture ? sculpture.name : sculptureId;
+                    const imgHtml = (sculpture && sculpture.image)
+                        ? `<div class="sculpture-pedestal-thumb"><img class="sculpture-pedestal-img" src="${sculpture.image}" alt="${displayName}" loading="lazy"></div>`
+                        : '';
                     const pMult = (typeof Calc !== 'undefined' && typeof Calc.getSculpturePolishMultiplier === 'function') ? Calc.getSculpturePolishMultiplier(sculptureId) : 1.0;
                     const pData = (state.sculpturePolish && state.sculpturePolish[sculptureId]) || { level: 0 };
+                    const dragAttr = (state.uiMode !== 'mobile') ? ' draggable="true"' : '';
                     slotsHTML += `
-                        <div class="gallery-pedestal-card" style="min-height: 140px;">
+                        <div class="gallery-pedestal-card" data-slot-idx="${slotIdx}"${dragAttr} data-sculpture-id="${sculptureId}" style="min-height: 140px;">
                             <div>
                                 <span class="brass-plaque" style="font-size: 0.65rem; margin-bottom: 8px;">PEDESTAL #${slotIdx + 1}</span>
+                                ${imgHtml}
                                 <div style="font-weight: bold; color: #e0d0ff; font-size: 1.05rem; text-shadow: 0 0 10px rgba(162, 107, 253, 0.5); margin: 6px 0;">${displayName}</div>
                                 <div style="font-size: 0.75rem; color: #ffd700; margin-bottom: 2px;">研磨 Lv.${pData.level || 0} (×${pMult.toFixed(2)})</div>
                                 <div style="font-size: 0.75rem; color: #a26bfd;">展示中 (加護発動中)</div>
@@ -819,7 +1126,7 @@
                     }).join(' + ');
 
                     synHTML += `
-                        <div style="flex: 1 1 calc(50% - 10px); min-width: 260px; background: ${isActive ? 'rgba(162, 107, 253, 0.15)' : 'rgba(0,0,0,0.25)'}; border: 1px solid ${isActive ? '#ffd700' : 'rgba(255,255,255,0.1)'}; border-radius: 6px; padding: 10px 14px; box-shadow: ${isActive ? '0 0 10px rgba(255, 215, 0, 0.25)' : 'none'};">
+                        <div style="flex: 1 1 calc(50% - 10px); min-width: min(260px, 100%); background: ${isActive ? 'rgba(162, 107, 253, 0.15)' : 'rgba(0,0,0,0.25)'}; border: 1px solid ${isActive ? '#ffd700' : 'rgba(255,255,255,0.1)'}; border-radius: 6px; padding: 10px 14px; box-shadow: ${isActive ? '0 0 10px rgba(255, 215, 0, 0.25)' : 'none'};">
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
                                 <span style="font-weight: bold; color: ${isActive ? '#ffd700' : '#888'}; font-size: 0.95rem;">${syn.name}</span>
                                 <span style="font-size: 0.7rem; padding: 2px 6px; border-radius: 3px; font-weight: bold; background: ${isActive ? '#ffd700' : '#444'}; color: #000;">${isActive ? 'RESONATING' : 'INACTIVE'}</span>
@@ -834,47 +1141,129 @@
                 }
             }
 
-            // 3. Render Sculpture Catalog
-            let catalogHTML = '';
+            // 3. Render Sculpture Catalog (構造は解放/展示/モード変化時のみ再構築し、素材量や研磨ゲージはインプレース更新でちらつき・クリック抜けを完全防止)
+            const catalogStructHash = `${(state.unlockedSculptures || []).join(',')}|${(state.exhibitionSlots || []).map(x => x || '').join(',')}|${state.uiMode || 'classic'}`;
+            const hasExistingCards = typeof catalogContainer.querySelector === 'function' ? !!catalogContainer.querySelector('.gallery-catalog-card') : !!catalogContainer.innerHTML;
+            if (catalogStructHash !== this._lastGalleryCatalogStructHash || !hasExistingCards) {
+                this._lastGalleryCatalogStructHash = catalogStructHash;
+                let catalogHTML = '';
+                GAME_DATA.sculptures.forEach(sc => {
+                    const isCrafted = state.unlockedSculptures.includes(sc.id);
+                    const isExhibited = state.exhibitionSlots.includes(sc.id);
+                    const imgHtml = sc.image
+                        ? `<div class="sculpture-catalog-thumb"><img class="sculpture-catalog-img" src="${sc.image}" alt="${sc.name}" loading="lazy"></div>`
+                        : '';
+
+                    let statusText = '';
+                    let actionBtnHTML = '';
+                    if (isExhibited) {
+                        statusText = `<span style="color: #a26bfd; font-weight: bold;">[ 展示中 ]</span>`;
+                        actionBtnHTML = `<button id="sc-action-btn-${sc.id}" class="gallery-exhibiting-btn" disabled style="width: 100%; padding: 8px; font-weight: bold; background: #333; color: #777; border: 1px solid #444; border-radius: 4px; cursor: not-allowed; opacity: 0.6;">展示中 (Active)</button>`;
+                    } else if (isCrafted) {
+                        statusText = `<span style="color: #2ecc71; font-weight: bold;">[ クラフト済・展示可能 ]</span>`;
+                        const hasEmptySlot = state.exhibitionSlots.includes(null);
+                        const btnLabel = hasEmptySlot ? "展示する" : "展示する (入替)";
+                        const btnBg = hasEmptySlot ? "#a26bfd" : "#8e44ad";
+                        actionBtnHTML = `<button id="sc-action-btn-${sc.id}" class="gallery-exhibit-btn" data-id="${sc.id}" style="width: 100%; padding: 8px; font-weight: bold; background: ${btnBg}; color: #fff; border: none; border-radius: 4px; cursor: pointer; transition: background 0.2s;">${btnLabel}</button>`;
+                    } else {
+                        statusText = `<span style="color: #e67e22; font-weight: bold;">[ 未クラフト ]</span>`;
+                        actionBtnHTML = `<button id="sc-action-btn-${sc.id}" class="gallery-craft-btn" data-id="${sc.id}" style="width: 100%; padding: 8px; font-weight: bold; background: #555; color: #fff; border: none; border-radius: 4px; cursor: not-allowed; opacity: 0.5;">クラフト</button>`;
+                    }
+
+                    let polishSectionHTML = '';
+                    if (isCrafted) {
+                        polishSectionHTML = `
+                            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 4px; padding: 10px; margin-bottom: 12px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                                    <span id="sc-polish-lvl-${sc.id}" style="font-size: 0.82rem; color: #ffd700; font-weight: bold;">✨ 研磨度: Lv.0 / 10</span>
+                                    <span id="sc-polish-mult-${sc.id}" style="font-size: 0.82rem; color: #00d5ff; font-family: monospace;">効果倍率: ×1.00</span>
+                                </div>
+                                <div style="width: 100%; height: 6px; background: rgba(0,0,0,0.4); border-radius: 3px; overflow: hidden; margin-bottom: 6px;">
+                                    <div id="sc-polish-bar-${sc.id}" style="width: 0%; height: 100%; background: linear-gradient(90deg, #ffd700, #00d5ff); transition: width 0.2s;"></div>
+                                </div>
+                                <div id="sc-polish-xp-${sc.id}" style="font-size: 0.72rem; color: var(--text-dim); text-align: right; margin-bottom: 8px;">0 / 60 XP</div>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                                    <button id="sc-polish-btn-${sc.id}" class="gallery-polish-btn" data-id="${sc.id}" style="padding: 6px 4px; font-size: 0.75rem; background: #444; color: #fff; border: 1px solid #333; border-radius: 4px; cursor: not-allowed; line-height: 1.2;">
+                                        💎 素材研磨 (+50%XP)<br><small id="sc-polish-cost-${sc.id}" style="font-size: 0.68rem; opacity: 0.85;"></small>
+                                    </button>
+                                    <button id="sc-manual-btn-${sc.id}" class="gallery-manual-btn" data-id="${sc.id}" style="padding: 6px 4px; font-size: 0.75rem; background: #444; color: #fff; border: 1px solid #333; border-radius: 4px; cursor: not-allowed; line-height: 1.2;">
+                                        🧤 職人の手入れ (+30s)<br><small id="sc-manual-cd-${sc.id}" style="font-size: 0.68rem; opacity: 0.85;">CT: 2.0s</small>
+                                    </button>
+                                </div>
+                                <button id="sc-powder-btn-${sc.id}" class="gallery-powder-btn" data-id="${sc.id}" style="margin-top: 6px; width: 100%; padding: 6px 4px; font-size: 0.75rem; background: #444; color: #fff; border: 1px solid #333; border-radius: 4px; cursor: not-allowed; line-height: 1.2;">
+                                    ✨ 粉末研磨 (+100%XP) <small id="sc-powder-cost-${sc.id}" style="font-size: 0.7rem; opacity: 0.9;"></small>
+                                </button>
+                            </div>
+                        `;
+                    }
+
+                    const dragAttrs = (isCrafted && !isExhibited && state.uiMode !== 'mobile')
+                        ? ` draggable="true" data-sculpture-id="${sc.id}"`
+                        : '';
+                    catalogHTML += `
+                        <div class="gallery-catalog-card"${dragAttrs} style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 15px; display: flex; flex-direction: column; justify-content: space-between;">
+                            <div>
+                                <div class="sculpture-catalog-header">
+                                    ${imgHtml}
+                                    <div style="flex: 1; min-width: 0;">
+                                        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; flex-wrap: wrap; margin-bottom: 6px;">
+                                            <span style="font-weight: bold; font-size: 1.05rem; color: #a26bfd;">💎 ${sc.name}</span>
+                                            <span style="font-size: 0.78rem;">${statusText}</span>
+                                        </div>
+                                        <div style="font-size: 0.85rem; color: #ccc; line-height: 1.45;">${sc.desc}</div>
+                                    </div>
+                                </div>
+                                <div style="font-size: 0.82rem; color: var(--text-dim); margin: 10px 0 12px;">必要素材: <span id="sc-cost-${sc.id}"></span></div>
+                                ${polishSectionHTML}
+                            </div>
+                            <div>
+                                ${actionBtnHTML}
+                            </div>
+                        </div>
+                    `;
+                });
+                catalogContainer.innerHTML = catalogHTML;
+            }
+
+            // 3b. In-place dynamic updates for costs, craft availability, and polish gauges (DOM破壊なし)
+            const now = Date.now();
             GAME_DATA.sculptures.forEach(sc => {
                 const isCrafted = state.unlockedSculptures.includes(sc.id);
                 const isExhibited = state.exhibitionSlots.includes(sc.id);
 
-                // Cost checks and formatting
+                // Cost texts & craft affordability
                 let costTexts = [];
                 let canAfford = true;
                 for (const [resource, amt] of Object.entries(sc.cost)) {
-                    const playerAmt = state.crystalMass[resource] || 0;
+                    const playerAmt = (state.crystalMass && state.crystalMass[resource]) || 0;
                     const nameJP = resource === 'goethite' ? '針鉄鉱' :
                                    resource === 'hematite' ? '赤鉄鉱' :
                                    resource === 'magnetite' ? '磁鉄鉱' :
-                                   resource === 'akaganeite' ? 'アカガネアイト' : resource;
+                                   resource === 'akaganeite' ? 'アカガネイト' : resource;
                     const hasEnough = playerAmt >= amt;
                     if (!hasEnough) canAfford = false;
                     costTexts.push(`<span style="color: ${hasEnough ? '#2ecc71' : '#e74c3c'};">${nameJP}: ${playerAmt.toFixed(2)} / ${amt}g</span>`);
                 }
                 const costHTML = costTexts.join(', ');
-
-                // Status indicator text
-                let statusText = '';
-                let actionBtnHTML = '';
-
-                if (isExhibited) {
-                    statusText = `<span style="color: #a26bfd; font-weight: bold;">[ 展示中 ]</span>`;
-                    actionBtnHTML = `<button class="gallery-exhibiting-btn" disabled style="width: 100%; padding: 8px; font-weight: bold; background: #333; color: #777; border: 1px solid #444; border-radius: 4px; cursor: not-allowed; opacity: 0.6;">展示中 (Active)</button>`;
-                } else if (isCrafted) {
-                    statusText = `<span style="color: #2ecc71; font-weight: bold;">[ クラフト済・展示可能 ]</span>`;
-                    const hasEmptySlot = state.exhibitionSlots.includes(null);
-                    const btnLabel = hasEmptySlot ? "展示する" : "展示する (入替)";
-                    const btnBg = hasEmptySlot ? "#a26bfd" : "#8e44ad";
-                    actionBtnHTML = `<button class="gallery-exhibit-btn" data-id="${sc.id}" style="width: 100%; padding: 8px; font-weight: bold; background: ${btnBg}; color: #fff; border: none; border-radius: 4px; cursor: pointer; transition: background 0.2s;">${btnLabel}</button>`;
-                } else {
-                    statusText = `<span style="color: #e67e22; font-weight: bold;">[ 未クラフト ]</span>`;
-                    actionBtnHTML = `<button class="gallery-craft-btn" data-id="${sc.id}" ${canAfford ? '' : 'disabled'} style="width: 100%; padding: 8px; font-weight: bold; background: ${canAfford ? '#e67e22' : '#555'}; color: #fff; border: none; border-radius: 4px; cursor: ${canAfford ? 'pointer' : 'not-allowed'}; opacity: ${canAfford ? '1' : '0.5'};">クラフト</button>`;
+                const costEl = document.getElementById(`sc-cost-${sc.id}`);
+                if (costEl && costEl.innerHTML !== costHTML) {
+                    costEl.innerHTML = costHTML;
                 }
 
-                // Polish & Care Section for crafted sculptures
-                let polishSectionHTML = '';
+                if (!isCrafted && !isExhibited) {
+                    const craftBtn = document.getElementById(`sc-action-btn-${sc.id}`);
+                    if (craftBtn) {
+                        const shouldDisable = !canAfford;
+                        if (craftBtn.disabled !== shouldDisable) craftBtn.disabled = shouldDisable;
+                        const nextBg = canAfford ? '#e67e22' : '#555';
+                        const nextCursor = canAfford ? 'pointer' : 'not-allowed';
+                        const nextOpacity = canAfford ? '1' : '0.5';
+                        if (craftBtn.style.background !== nextBg) craftBtn.style.background = nextBg;
+                        if (craftBtn.style.cursor !== nextCursor) craftBtn.style.cursor = nextCursor;
+                        if (craftBtn.style.opacity !== nextOpacity) craftBtn.style.opacity = nextOpacity;
+                    }
+                }
+
                 if (isCrafted) {
                     const polishData = (state.sculpturePolish && state.sculpturePolish[sc.id]) || { level: 0, xp: 0 };
                     const pLvl = polishData.level || 0;
@@ -884,67 +1273,82 @@
                     const pMult = (typeof Calc !== 'undefined' && typeof Calc.getSculpturePolishMultiplier === 'function') ? Calc.getSculpturePolishMultiplier(sc.id) : 1.0;
                     const xpPct = (pLvl >= maxLvl) ? 100 : Math.min(100, Math.floor((pXp / pReq) * 100));
 
-                    // Polish material cost: 15% * (1 + 0.1 * L)
                     const matCostTexts = [];
                     let canAffordPolish = (pLvl < maxLvl);
                     for (const [res, amt] of Object.entries(sc.cost)) {
                         const need = Math.max(1, Math.round(amt * 0.15 * (1 + pLvl * 0.1)));
-                        const playerAmt = state.crystalMass[res] || 0;
+                        const playerAmt = (state.crystalMass && state.crystalMass[res]) || 0;
                         const nameJP = res === 'goethite' ? '針' : res === 'hematite' ? '赤' : res === 'magnetite' ? '磁' : 'アカ';
                         if (playerAmt < need) canAffordPolish = false;
                         matCostTexts.push(`${nameJP}: ${need}g`);
                     }
-                    const polishCostLabel = matCostTexts.join(' / ');
+                    const polishCostLabel = `(${matCostTexts.join(' / ')})`;
 
-                    const lastManual = (Action.lastManualPolishTimes && Action.lastManualPolishTimes[sc.id]) || 0;
-                    const now = Date.now();
-                    const cdRemaining = Math.max(0, ((2000 - (now - lastManual)) / 1000)).toFixed(1);
-                    const isManualOnCd = cdRemaining > 0;
+                    const lastManual = (window.Action && Action.lastManualPolishTimes && Action.lastManualPolishTimes[sc.id]) || 0;
+                    const cdRemNum = Math.max(0, (2000 - (now - lastManual)) / 1000);
+                    const isManualOnCd = cdRemNum > 0;
+                    const canManual = !isManualOnCd && pLvl < maxLvl;
 
-                    polishSectionHTML = `
-                        <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 4px; padding: 10px; margin-bottom: 12px;">
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                                <span style="font-size: 0.82rem; color: #ffd700; font-weight: bold;">✨ 研磨度: Lv.${pLvl} / ${maxLvl}</span>
-                                <span style="font-size: 0.82rem; color: #00d5ff; font-family: monospace;">効果倍率: ×${pMult.toFixed(2)}</span>
-                            </div>
-                            <div style="width: 100%; height: 6px; background: rgba(0,0,0,0.4); border-radius: 3px; overflow: hidden; margin-bottom: 6px;">
-                                <div style="width: ${xpPct}%; height: 100%; background: linear-gradient(90deg, #ffd700, #00d5ff); transition: width 0.2s;"></div>
-                            </div>
-                            <div style="font-size: 0.72rem; color: var(--text-dim); text-align: right; margin-bottom: 8px;">
-                                ${pLvl >= maxLvl ? 'MAX LEVEL' : `${Math.floor(pXp)} / ${pReq} XP`}
-                            </div>
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-                                <button class="gallery-polish-btn" data-id="${sc.id}" ${canAffordPolish ? '' : 'disabled'} style="padding: 6px 4px; font-size: 0.75rem; background: ${canAffordPolish ? 'rgba(243, 156, 18, 0.8)' : '#444'}; color: #fff; border: 1px solid ${canAffordPolish ? '#f39c12' : '#333'}; border-radius: 4px; cursor: ${canAffordPolish ? 'pointer' : 'not-allowed'}; line-height: 1.2;">
-                                    💎 素材研磨 (+50%XP)<br><small style="font-size: 0.68rem; opacity: 0.85;">(${polishCostLabel})</small>
-                                </button>
-                                <button class="gallery-manual-btn" data-id="${sc.id}" ${(!isManualOnCd && pLvl < maxLvl) ? '' : 'disabled'} style="padding: 6px 4px; font-size: 0.75rem; background: ${(!isManualOnCd && pLvl < maxLvl) ? 'rgba(52, 152, 219, 0.8)' : '#444'}; color: #fff; border: 1px solid ${(!isManualOnCd && pLvl < maxLvl) ? '#3498db' : '#333'}; border-radius: 4px; cursor: ${(!isManualOnCd && pLvl < maxLvl) ? 'pointer' : 'not-allowed'}; line-height: 1.2;">
-                                    🧤 職人の手入れ (+30s)<br><small style="font-size: 0.68rem; opacity: 0.85;">${isManualOnCd ? `CT: ${cdRemaining}s` : 'CT: 2.0s'}</small>
-                                </button>
-                            </div>
-                        </div>
-                    `;
+                    const lvlEl = document.getElementById(`sc-polish-lvl-${sc.id}`);
+                    const multEl = document.getElementById(`sc-polish-mult-${sc.id}`);
+                    const barEl = document.getElementById(`sc-polish-bar-${sc.id}`);
+                    const xpEl = document.getElementById(`sc-polish-xp-${sc.id}`);
+                    const pBtn = document.getElementById(`sc-polish-btn-${sc.id}`);
+                    const pCostEl = document.getElementById(`sc-polish-cost-${sc.id}`);
+                    const mBtn = document.getElementById(`sc-manual-btn-${sc.id}`);
+                    const mCdEl = document.getElementById(`sc-manual-cd-${sc.id}`);
+
+                    const nextLvlTxt = `✨ 研磨度: Lv.${pLvl} / ${maxLvl}`;
+                    const nextMultTxt = `効果倍率: ×${pMult.toFixed(2)}`;
+                    const nextBarW = `${xpPct}%`;
+                    const nextXpTxt = pLvl >= maxLvl ? 'MAX LEVEL' : `${Math.floor(pXp)} / ${pReq} XP`;
+                    const nextCdTxt = isManualOnCd ? `CT: ${cdRemNum.toFixed(1)}s` : 'CT: 2.0s';
+
+                    if (lvlEl && lvlEl.textContent !== nextLvlTxt) lvlEl.textContent = nextLvlTxt;
+                    if (multEl && multEl.textContent !== nextMultTxt) multEl.textContent = nextMultTxt;
+
+                    const pwBtn = document.getElementById(`sc-powder-btn-${sc.id}`);
+                    const pwCostEl = document.getElementById(`sc-powder-cost-${sc.id}`);
+                    if (pwBtn) {
+                        const needPowder = Math.max(1, Math.round((1 + pLvl * 0.5) * 2));
+                        const curPowder = state.crystalPolishingPowder || 0;
+                        const canPowder = pLvl < maxLvl && curPowder >= needPowder;
+                        pwBtn.disabled = !canPowder;
+                        pwBtn.style.background = canPowder ? 'linear-gradient(135deg, #f39c12, #d35400)' : '#444';
+                        pwBtn.style.cursor = canPowder ? 'pointer' : 'not-allowed';
+                        pwBtn.style.opacity = canPowder ? '1' : '0.55';
+                        if (pwCostEl) {
+                            const nextPwTxt = pLvl >= maxLvl ? '(MAX)' : `(必要: ${needPowder}個 / 所持: ${Math.floor(curPowder)}個)`;
+                            if (pwCostEl.textContent !== nextPwTxt) pwCostEl.textContent = nextPwTxt;
+                        }
+                    }
+                    if (barEl && barEl.style.width !== nextBarW) barEl.style.width = nextBarW;
+                    if (xpEl && xpEl.textContent !== nextXpTxt) xpEl.textContent = nextXpTxt;
+                    if (pCostEl && pCostEl.textContent !== polishCostLabel) pCostEl.textContent = polishCostLabel;
+                    if (mCdEl && mCdEl.textContent !== nextCdTxt) mCdEl.textContent = nextCdTxt;
+
+                    if (pBtn) {
+                        const pDisabled = !canAffordPolish;
+                        if (pBtn.disabled !== pDisabled) pBtn.disabled = pDisabled;
+                        const pBg = canAffordPolish ? 'rgba(243, 156, 18, 0.8)' : '#444';
+                        const pBorder = canAffordPolish ? '1px solid #f39c12' : '1px solid #333';
+                        const pCur = canAffordPolish ? 'pointer' : 'not-allowed';
+                        if (pBtn.style.background !== pBg) pBtn.style.background = pBg;
+                        if (pBtn.style.border !== pBorder) pBtn.style.border = pBorder;
+                        if (pBtn.style.cursor !== pCur) pBtn.style.cursor = pCur;
+                    }
+                    if (mBtn) {
+                        const mDisabled = !canManual;
+                        if (mBtn.disabled !== mDisabled) mBtn.disabled = mDisabled;
+                        const mBg = canManual ? 'rgba(52, 152, 219, 0.8)' : '#444';
+                        const mBorder = canManual ? '1px solid #3498db' : '1px solid #333';
+                        const mCur = canManual ? 'pointer' : 'not-allowed';
+                        if (mBtn.style.background !== mBg) mBtn.style.background = mBg;
+                        if (mBtn.style.border !== mBorder) mBtn.style.border = mBorder;
+                        if (mBtn.style.cursor !== mCur) mBtn.style.cursor = mCur;
+                    }
                 }
-
-                catalogHTML += `
-                    <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 15px; display: flex; flex-direction: column; justify-content: space-between;">
-                        <div>
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                                <span style="font-weight: bold; font-size: 1.1rem; color: #a26bfd;">💎 ${sc.name}</span>
-                                ${statusText}
-                            </div>
-                            <div style="font-size: 0.9rem; color: #ccc; margin-bottom: 12px;">${sc.desc}</div>
-                            <div style="font-size: 0.85rem; color: var(--text-dim); margin-bottom: 15px;">必要素材: ${costHTML}</div>
-                            ${polishSectionHTML}
-                        </div>
-                        <div>
-                            ${actionBtnHTML}
-                        </div>
-                    </div>
-                `;
             });
-            if (catalogContainer.innerHTML !== catalogHTML) {
-                catalogContainer.innerHTML = catalogHTML;
-            }
 
             // 4. Render Active Buffs
             let buffsHTML = '';
@@ -1000,7 +1404,7 @@
                     }
                 }
 
-                // 2.5 Render Lattice Summary Card in main subtab
+                // 2.5 Render Lattice Summary Card in main subtab (hash-guarded to prevent 30fps innerHTML flicker)
                 const summaryContainer = document.getElementById('cryst-lattice-summary-container');
                 if (summaryContainer) {
                     const totalStudies = (window.GAME_DATA && GAME_DATA.crystalStudies) ? GAME_DATA.crystalStudies.length : 16;
@@ -1016,33 +1420,37 @@
                         });
                     }
 
-                    const accent = '#a26bfd';
-                    summaryContainer.innerHTML = `
-                        <div style="background: linear-gradient(135deg, rgba(162, 107, 253, 0.08), rgba(0,0,0,0.3)); border-radius: 12px; padding: 15px; border: 1px solid rgba(162, 107, 253, 0.3); margin-top: 15px;">
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                                <div>
-                                    <h4 style="margin: 0; color: ${accent}; font-size: 0.95rem; display: flex; align-items: center; gap: 6px;">
-                                        <span>⚛️ 結晶格子ツリー 進行状況</span>
-                                    </h4>
-                                    <div style="font-size: 0.75rem; color: var(--text-dim); margin-top: 3px;">習得済み研究: <b>${unlockedCount} / ${totalStudies}</b> (${pct}%) ｜ 投資済みCP: <b>${spentCP} CP</b></div>
+                    const summaryHash = `${unlockedCount}|${totalStudies}|${spentCP}|${unlocked.join(',')}`;
+                    if (summaryHash !== this._lastLatticeSummaryHash || !summaryContainer.innerHTML) {
+                        this._lastLatticeSummaryHash = summaryHash;
+                        const accent = '#a26bfd';
+                        summaryContainer.innerHTML = `
+                            <div style="background: linear-gradient(135deg, rgba(162, 107, 253, 0.08), rgba(0,0,0,0.3)); border-radius: 12px; padding: 15px; border: 1px solid rgba(162, 107, 253, 0.3); margin-top: 15px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                                    <div>
+                                        <h4 style="margin: 0; color: ${accent}; font-size: 0.95rem; display: flex; align-items: center; gap: 6px;">
+                                            <span>⚛️ 結晶格子ツリー 進行状況</span>
+                                        </h4>
+                                        <div style="font-size: 0.75rem; color: var(--text-dim); margin-top: 3px;">習得済み研究: <b>${unlockedCount} / ${totalStudies}</b> (${pct}%) ｜ 投資済みCP: <b>${spentCP} CP</b></div>
+                                    </div>
+                                    <button id="open-lattice-overlay-summary-btn" class="modern-btn" style="padding: 6px 14px; font-size: 0.85rem; background: rgba(162, 107, 253, 0.25); border: 1px solid ${accent}; color: #fff; cursor: pointer; border-radius: 6px; font-weight: bold; transition: all 0.2s;">
+                                        🌐 ツリー全画面展開
+                                    </button>
                                 </div>
-                                <button id="open-lattice-overlay-summary-btn" class="modern-btn" style="padding: 6px 14px; font-size: 0.85rem; background: rgba(162, 107, 253, 0.25); border: 1px solid ${accent}; color: #fff; cursor: pointer; border-radius: 6px; font-weight: bold; transition: all 0.2s;">
-                                    🌐 ツリー全画面展開
-                                </button>
+                                <div style="display: flex; flex-wrap: wrap; gap: 6px; max-height: 80px; overflow-y: auto; padding: 4px; background: rgba(0,0,0,0.2); border-radius: 6px;">
+                                    ${unlockedCount > 0 ? unlocked.map(id => {
+                                        const st = (window.GAME_DATA && GAME_DATA.crystalStudies) ? GAME_DATA.crystalStudies.find(s => s.id === id) : null;
+                                        return `<span style="font-size: 0.72rem; padding: 2px 8px; background: rgba(162, 107, 253, 0.2); border: 1px solid rgba(162, 107, 253, 0.4); border-radius: 4px; color: #e0d0ff;">#${id} ${st ? st.name : ''}</span>`;
+                                    }).join('') : '<span style="font-size: 0.75rem; color: var(--text-dim); padding: 4px;">研究はまだ習得されていません。ツリーを開いて研究を習得しましょう。</span>'}
+                                </div>
                             </div>
-                            <div style="display: flex; flex-wrap: wrap; gap: 6px; max-height: 80px; overflow-y: auto; padding: 4px; background: rgba(0,0,0,0.2); border-radius: 6px;">
-                                ${unlockedCount > 0 ? unlocked.map(id => {
-                                    const st = (window.GAME_DATA && GAME_DATA.crystalStudies) ? GAME_DATA.crystalStudies.find(s => s.id === id) : null;
-                                    return `<span style="font-size: 0.72rem; padding: 2px 8px; background: rgba(162, 107, 253, 0.2); border: 1px solid rgba(162, 107, 253, 0.4); border-radius: 4px; color: #e0d0ff;">#${id} ${st ? st.name : ''}</span>`;
-                                }).join('') : '<span style="font-size: 0.75rem; color: var(--text-dim); padding: 4px;">研究はまだ習得されていません。ツリーを開いて研究を習得しましょう。</span>'}
-                            </div>
-                        </div>
-                    `;
-                    const openBtn = document.getElementById('open-lattice-overlay-summary-btn');
-                    if (openBtn) {
-                        openBtn.onclick = () => {
-                            this.openLatticeOverlay();
-                        };
+                        `;
+                        const openBtn = document.getElementById('open-lattice-overlay-summary-btn');
+                        if (openBtn) {
+                            openBtn.onclick = () => {
+                                this.openLatticeOverlay();
+                            };
+                        }
                     }
                 }
 
@@ -1067,9 +1475,6 @@
                 // 5. Check hash of the state
                 const currentHash = state.crystalPoints + "_" + JSON.stringify(state.unlockedStudies) + "_" + state.respecCrystalStudies;
                 if (currentHash === this._lastLatticeHash) {
-                    requestAnimationFrame(() => {
-                        this.drawLatticeConnections();
-                    });
                     return;
                 }
                 this._lastLatticeHash = currentHash;
@@ -1305,7 +1710,7 @@
                 return;
             }
 
-            // 接続情報の構築 (reqに基づくもの + 逆行フィードバックループ)
+            // 接続情報の構築 (reqに基づくもの + visualLoopbacksによる逆行フィードバックループ)
             const connections = [];
             GAME_DATA.crystalStudies.forEach(study => {
                 if (study.req && study.req.length > 0) {
@@ -1313,11 +1718,12 @@
                         connections.push({ from: pId, to: study.id, isLoopback: false });
                     });
                 }
+                if (study.visualLoopbacks && study.visualLoopbacks.length > 0) {
+                    study.visualLoopbacks.forEach(targetId => {
+                        connections.push({ from: study.id, to: targetId, isLoopback: true });
+                    });
+                }
             });
-
-            // 逆行強化ループを追加
-            connections.push({ from: 82, to: 2, isLoopback: true });
-            connections.push({ from: 83, to: 3, isLoopback: true });
 
             // 曲線タイプのマッピングデータベース (docs/lattice_maze_coordinates_v1.7.mdに基づく)
             const curveMap = {
@@ -1489,9 +1895,12 @@
                         connections.push({ from: pId, to: study.id });
                     });
                 }
+                if (study.visualLoopbacks && study.visualLoopbacks.length > 0) {
+                    study.visualLoopbacks.forEach(targetId => {
+                        connections.push({ from: study.id, to: targetId });
+                    });
+                }
             });
-            connections.push({ from: 82, to: 2 });
-            connections.push({ from: 83, to: 3 });
 
             connections.forEach(conn => {
                 if (conn.from === nodeId || conn.to === nodeId) {
@@ -1595,7 +2004,7 @@
                                 ${imInfo}
                                 ${weakInfo}
                                 <div style="font-size: 0.8rem; color: #e74c3c; margin-top: 4px; font-weight: bold;">🎯 目標: 1.00e${trial.goalLog.toLocaleString()} 錆</div>
-                                <div style="font-size: 0.8rem; color: #2ecc71; margin-top: 2px; font-weight: bold;">🎁 粗結晶Cap: +${trial.capBonus.toLocaleString()}g</div>
+                                <div style="font-size: 0.8rem; color: #2ecc71; margin-top: 2px; font-weight: bold;">🎁 最大結晶質量Cap: +${trial.capBonus.toLocaleString()}g</div>
                                 ${passReward}
                             </div>
                             ${progressHTML}
@@ -1696,7 +2105,7 @@
                             window.uiManager.showToast({
                                 name: '🔒 未実装',
                                 icon: '🔒',
-                                desc: 'この研究は次期バージョン（v0.1.7以降）で解放予定です。',
+                                desc: 'この研究は次期バージョン（v0.2.0以降）で解放予定です。',
                                 tier: 'warning'
                             });
                         } else if (study.excl && study.excl.some(eId => unlocked.includes(eId))) {
@@ -1706,7 +2115,7 @@
                                 desc: '相反する系統の研究を既に解放しているため、選択できません。',
                                 tier: 'warning'
                             });
-                        } else if (study.req && !study.req.every(rId => unlocked.includes(rId))) {
+                        } else if (study.req && study.req.length > 0 && !study.req.some(rId => unlocked.includes(rId))) {
                             window.uiManager.showToast({
                                 name: '🔒 前提条件未達成',
                                 icon: '🔒',
@@ -1811,11 +2220,15 @@
 
                     const cleanup = () => {
                         modal.style.display = 'none';
+                        modal.onclick = null;
                         if (cancelBtn) cancelBtn.onclick = null;
                         if (diffBtn) diffBtn.onclick = null;
                         if (respecBtn) respecBtn.onclick = null;
                     };
 
+                    modal.onclick = (e) => {
+                        if (e.target === modal) cleanup();
+                    };
                     if (cancelBtn) cancelBtn.onclick = () => cleanup();
                     if (diffBtn) diffBtn.onclick = () => {
                         cleanup();
@@ -1856,12 +2269,14 @@
                 if (!target) return;
                 
                 // Craft button
-                if (target.classList.contains('gallery-craft-btn')) {
-                    const id = target.getAttribute('data-id');
+                const craftBtn = typeof target.closest === 'function' ? target.closest('.gallery-craft-btn') : (target.classList && target.classList.contains('gallery-craft-btn') ? target : null);
+                if (craftBtn) {
+                    const id = craftBtn.getAttribute('data-id');
                     if (window.Action && typeof Action.craftSculpture === 'function') {
                         const success = Action.craftSculpture(id);
                         if (success) {
                             if (window.SoundManager && typeof SoundManager.play === 'function') SoundManager.play('click');
+                            self._lastGalleryCatalogStructHash = null;
                             self.update(true);
                             if (window.uiManager && typeof window.uiManager.showToast === 'function') {
                                 const sc = (window.GAME_DATA && GAME_DATA.sculptures) ? GAME_DATA.sculptures.find(s => s.id === id) : null;
@@ -1869,7 +2284,7 @@
                                     name: `🎨 彫刻完成: ${sc ? sc.name : id}`,
                                     icon: '🗿',
                                     desc: sc ? sc.desc : '新たな彫刻をクラフトしました！',
-                                    effect: sc ? sc.effect : ''
+                                    effect: sc ? (sc.effectDesc || sc.desc || '') : ''
                                 });
                             }
                         } else {
@@ -1887,8 +2302,9 @@
                 }
 
                 // Exhibit button
-                if (target.classList.contains('gallery-exhibit-btn')) {
-                    const id = target.getAttribute('data-id');
+                const exhibitBtn = typeof target.closest === 'function' ? target.closest('.gallery-exhibit-btn') : (target.classList && target.classList.contains('gallery-exhibit-btn') ? target : null);
+                if (exhibitBtn) {
+                    const id = exhibitBtn.getAttribute('data-id');
                     if (window.Action && typeof Action.exhibitSculpture === 'function') {
                         const isAlreadyExhibited = state.exhibitionSlots && state.exhibitionSlots.includes(id);
                         const hasEmptySlot = state.exhibitionSlots && state.exhibitionSlots.includes(null);
@@ -1921,6 +2337,7 @@
                         const success = Action.exhibitSculpture(id);
                         if (success) {
                             if (window.SoundManager && typeof SoundManager.play === 'function') SoundManager.play('click');
+                            self._lastGalleryCatalogStructHash = null;
                             self.update(true);
                             if (window.uiManager && typeof window.uiManager.showToast === 'function') {
                                 const sc = (window.GAME_DATA && GAME_DATA.sculptures) ? GAME_DATA.sculptures.find(s => s.id === id) : null;
@@ -1928,7 +2345,7 @@
                                     name: `🏛️ 展示開始: ${sc ? sc.name : id}`,
                                     icon: '🏛️',
                                     desc: '彫刻を台座に展示し、効果が発動しました！',
-                                    effect: sc ? sc.effect : ''
+                                    effect: sc ? (sc.effectDesc || sc.desc || '') : ''
                                 });
                             }
                         } else {
@@ -1980,6 +2397,20 @@
                     return;
                 }
 
+                // Powder Polish button
+                const powderBtn = target.closest('.gallery-powder-btn');
+                if (powderBtn) {
+                    const id = powderBtn.getAttribute('data-id');
+                    if (window.Action && typeof Action.polishSculptureWithPowder === 'function') {
+                        const success = Action.polishSculptureWithPowder(id);
+                        if (success) {
+                            if (window.SoundManager) SoundManager.play('click');
+                            self.update(true);
+                        }
+                    }
+                    return;
+                }
+
                 // Manual Care button
                 const manualBtn = target.closest('.gallery-manual-btn');
                 if (manualBtn) {
@@ -1993,6 +2424,126 @@
                     }
                     return;
                 }
+            });
+
+            // Sculpture Gallery Drag & Drop Exhibition (QoL #16)
+            addEv(galleryTab, 'dragstart', (e) => {
+                const dragEl = e.target && typeof e.target.closest === 'function'
+                    ? e.target.closest('[draggable="true"][data-sculpture-id]')
+                    : null;
+                if (!dragEl) return;
+                const sculptureId = dragEl.getAttribute('data-sculpture-id');
+                if (!sculptureId) return;
+                const fromSlotAttr = dragEl.getAttribute('data-slot-idx');
+                const fromSlot = (fromSlotAttr !== null && fromSlotAttr !== '') ? parseInt(fromSlotAttr, 10) : null;
+                isDraggingSculpture = true;
+                dragEl.classList.add('dragging');
+                if (e.dataTransfer) {
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', JSON.stringify({ sculptureId, fromSlot }));
+                }
+            });
+
+            addEv(galleryTab, 'dragend', () => {
+                isDraggingSculpture = false;
+                if (galleryTab) {
+                    galleryTab.querySelectorAll('.dragging').forEach(el => el.classList.remove('dragging'));
+                    galleryTab.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+                }
+                if (typeof self.updateGalleryUI === 'function') self.updateGalleryUI();
+            });
+
+            addEv(galleryTab, 'dragover', (e) => {
+                const pedestal = e.target && typeof e.target.closest === 'function'
+                    ? e.target.closest('.gallery-pedestal-card[data-slot-idx]')
+                    : null;
+                if (!pedestal) return;
+                e.preventDefault();
+                if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                if (!pedestal.classList.contains('drag-over')) {
+                    if (galleryTab) {
+                        galleryTab.querySelectorAll('.gallery-pedestal-card.drag-over').forEach(el => {
+                            if (el !== pedestal) el.classList.remove('drag-over');
+                        });
+                    }
+                    pedestal.classList.add('drag-over');
+                }
+            });
+
+            addEv(galleryTab, 'dragleave', (e) => {
+                const pedestal = e.target && typeof e.target.closest === 'function'
+                    ? e.target.closest('.gallery-pedestal-card[data-slot-idx]')
+                    : null;
+                if (!pedestal) return;
+                if (e.relatedTarget && pedestal.contains(e.relatedTarget)) return;
+                pedestal.classList.remove('drag-over');
+            });
+
+            addEv(galleryTab, 'drop', (e) => {
+                const pedestal = e.target && typeof e.target.closest === 'function'
+                    ? e.target.closest('.gallery-pedestal-card[data-slot-idx]')
+                    : null;
+                if (!pedestal) return;
+                e.preventDefault();
+                pedestal.classList.remove('drag-over');
+                isDraggingSculpture = false;
+
+                const targetSlotIdx = parseInt(pedestal.getAttribute('data-slot-idx'), 10);
+                if (!Number.isInteger(targetSlotIdx) || !Array.isArray(state.exhibitionSlots) || targetSlotIdx < 0 || targetSlotIdx >= state.exhibitionSlots.length) {
+                    if (typeof self.updateGalleryUI === 'function') self.updateGalleryUI();
+                    return;
+                }
+
+                let sculptureId = null;
+                let fromSlot = null;
+                const raw = e.dataTransfer ? e.dataTransfer.getData('text/plain') : '';
+                if (raw) {
+                    try {
+                        const parsed = JSON.parse(raw);
+                        if (parsed && typeof parsed === 'object') {
+                            sculptureId = parsed.sculptureId || null;
+                            fromSlot = Number.isInteger(parsed.fromSlot) ? parsed.fromSlot : null;
+                        } else if (typeof parsed === 'string') {
+                            sculptureId = parsed;
+                        }
+                    } catch (_) {
+                        sculptureId = raw;
+                    }
+                }
+
+                if (Number.isInteger(fromSlot) && fromSlot >= 0 && fromSlot < state.exhibitionSlots.length) {
+                    // Slot <-> Slot swap
+                    if (fromSlot !== targetSlotIdx) {
+                        const tmp = state.exhibitionSlots[targetSlotIdx];
+                        state.exhibitionSlots[targetSlotIdx] = state.exhibitionSlots[fromSlot];
+                        state.exhibitionSlots[fromSlot] = tmp;
+                        if (window.SoundManager && typeof SoundManager.play === 'function') SoundManager.play('click');
+                        if (typeof saveGame === 'function') saveGame();
+                        if (typeof self.update === 'function') self.update(true);
+                    }
+                } else if (sculptureId && window.Action && typeof Action.exhibitSculpture === 'function') {
+                    // Catalog -> Slot exhibit or replace
+                    const success = Action.exhibitSculpture(sculptureId, targetSlotIdx);
+                    if (success) {
+                        if (window.SoundManager && typeof SoundManager.play === 'function') SoundManager.play('click');
+                        if (typeof self.update === 'function') self.update(true);
+                        if (window.uiManager && typeof window.uiManager.showToast === 'function') {
+                            const sc = (window.GAME_DATA && GAME_DATA.sculptures) ? GAME_DATA.sculptures.find(s => s.id === sculptureId) : null;
+                            window.uiManager.showToast({
+                                name: `🏛️ 展示開始: ${sc ? sc.name : sculptureId}`,
+                                icon: '🏛️',
+                                desc: `台座 #${targetSlotIdx + 1} に展示し、効果が発動しました！`,
+                                effect: sc ? (sc.effectDesc || sc.desc || '') : ''
+                            });
+                        }
+                    }
+                }
+
+                if (galleryTab) {
+                    galleryTab.querySelectorAll('.dragging').forEach(el => el.classList.remove('dragging'));
+                    galleryTab.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+                }
+                if (typeof self.updateGalleryUI === 'function') self.updateGalleryUI();
             });
 
             // Subtab: Lattice (Crystal Tree tab events)
@@ -2165,8 +2716,10 @@
                 }
             });
 
-            // Crystallization Reactor Sliders
+            // Crystallization Reactor Sliders (初回結晶化前は環境変更をブロック)
+            const isReactorReady = () => ((state.crystallizationCount || 0) > 0 || (state.totalCrystallizationCount || 0) > 0);
             addEv(this.elements.reactorTempSlider, 'input', (e) => {
+                if (!isReactorReady()) { e.target.value = (state.reactorSettings && state.reactorSettings.temperature) || 20; return; }
                 if (state.reactorBlowoutPenalty && state.reactorBlowoutPenalty > 0) {
                     e.target.value = 20;
                     return;
@@ -2177,12 +2730,14 @@
                 this.update(true);
             });
             addEv(this.elements.reactorHumSlider, 'input', (e) => {
+                if (!isReactorReady()) { e.target.value = (state.reactorSettings && state.reactorSettings.humidity) || 50; return; }
                 const val = parseInt(e.target.value);
                 if (state.reactorSettings) state.reactorSettings.humidity = val;
                 if (this.elements.reactorHumVal) this.elements.reactorHumVal.textContent = val;
                 this.update(true);
             });
             addEv(this.elements.reactorPhSlider, 'input', (e) => {
+                if (!isReactorReady()) { e.target.value = (state.reactorSettings && state.reactorSettings.ph) || 7.0; return; }
                 const val = parseFloat(e.target.value);
                 if (state.reactorSettings) state.reactorSettings.ph = val;
                 if (this.elements.reactorPhVal) this.elements.reactorPhVal.textContent = val.toFixed(1);
@@ -2190,6 +2745,7 @@
             });
             const aerSliderEl = (this.elements && this.elements.reactorAerationSlider) || document.getElementById('reactor-aeration-slider');
             addEv(aerSliderEl, 'input', (e) => {
+                if (!isReactorReady()) { e.target.value = (state.reactorSettings && state.reactorSettings.aeration) || 0; return; }
                 const val = parseInt(e.target.value);
                 if (state.reactorSettings) state.reactorSettings.aeration = val;
                 const aerValEl = (this.elements && this.elements.reactorAerationVal) || document.getElementById('reactor-aeration-val');
@@ -2222,6 +2778,7 @@
             const resonanceContainer = document.getElementById('resonance-mode-container');
             if (resonanceContainer) {
                 addEv(resonanceContainer, 'click', (e) => {
+                    if (!isReactorReady()) return;
                     const btn = e.target.closest('.resonance-mode-btn');
                     if (!btn) return;
                     const mode = btn.getAttribute('data-mode');
@@ -2241,6 +2798,7 @@
             const surgeBtn = document.getElementById('btn-trigger-surge');
             if (surgeBtn) {
                 addEv(surgeBtn, 'click', () => {
+                    if (!isReactorReady()) return;
                     if (window.Action && typeof Action.triggerCrystalSurge === 'function') {
                         const res = Action.triggerCrystalSurge();
                         if (res && res.success) {
@@ -2265,6 +2823,7 @@
             const ventBtn = (this.elements && this.elements.reactorVentBtn) || document.getElementById('reactor-vent-btn');
             if (ventBtn) {
                 addEv(ventBtn, 'click', () => {
+                    if (!isReactorReady()) return;
                     if (window.Action && typeof Action.ventReactorPressure === 'function') {
                         const res = Action.ventReactorPressure();
                         if (res && res.success) {
@@ -2289,6 +2848,7 @@
             const ripeningToggleBtn = (this.elements && this.elements.reactorRipeningToggleBtn) || document.getElementById('reactor-ripening-toggle-btn');
             if (ripeningToggleBtn) {
                 addEv(ripeningToggleBtn, 'click', () => {
+                    if (!isReactorReady()) return;
                     if (window.Action && typeof Action.toggleReactorRipening === 'function') {
                         const newState = Action.toggleReactorRipening();
                         if (window.SoundManager && typeof SoundManager.play === 'function') {
@@ -2311,6 +2871,7 @@
             const seedImprintBtn = (this.elements && this.elements.reactorSeedImprintBtn) || document.getElementById('reactor-seed-imprint-btn');
             if (seedImprintBtn) {
                 addEv(seedImprintBtn, 'click', () => {
+                    if (!isReactorReady()) return;
                     if (window.Action && typeof Action.imprintSeedBedrock === 'function') {
                         const res = Action.imprintSeedBedrock();
                         if (res && res.success) {
@@ -2371,6 +2932,11 @@
                     }
                 }
             });
+
+            // Phase 2A: Initialize Multi-Crystal Coexistence controls
+            if (typeof this.ensureMultiCrystalControls === 'function') {
+                this.ensureMultiCrystalControls();
+            }
         }
     });
 

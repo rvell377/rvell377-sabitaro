@@ -43,7 +43,7 @@
 
         getBreakInfinityCostLog: function() {
             let costLog = new Decimal(6); // 1.00e6 IP
-            if (state.infinityMilestones.includes('inf_mile_50')) costLog = costLog.add(Math.log10(0.5));
+            if (Calc.hasInfinityMilestone('inf_mile_50')) costLog = costLog.add(Math.log10(0.5));
             return costLog;
         },
 
@@ -86,6 +86,7 @@
             let mult = DIMENSION_COST_MULTIPLIERS[id];
             if (state.upgrades.includes('eff_invest')) mult = Math.pow(mult, 0.9);
             if (state.upgrades.includes('rusty_gear')) mult = Math.pow(mult, 0.95);
+            if (id === 0 && state.achievements.includes('t1_100')) mult = Math.pow(mult, 0.9);
             if (state.activeChallenge === 5) mult = Math.pow(mult, 2.0); 
             if (state.activeChallenge === 9) {
                 const power = ((state.challengeLevels && state.challengeLevels[9]) || 0) >= 5 ? 3.0 : 2.0;
@@ -95,13 +96,22 @@
             if (Calc.isPostBC() && typeof ic5Reward === 'number') mult = Math.pow(mult, ic5Reward);
             let m = Math.log10(mult);
             if (state.upgrades.includes('bi_rust_upg_2')) m *= 0.95;
-            if (buyQuantity === '1') return (decGte(state.pointsLog, Decimal.sub(d.costLog, 1e-12))) ? 1 : 0;
-            if (buyQuantity === '10') { let n = 0, cL = Decimal.fromValue_noAlloc(d.costLog), pL = Decimal.fromValue_noAlloc(state.pointsLog); while (decGte(pL, Decimal.sub(cL, 1e-12)) && n < 10) { pL = subLog(pL, cL); cL = cL.add(m); n++; } return n; }
             if (decLt(state.pointsLog, Decimal.sub(d.costLog, 1e-12))) return 0;
             const logSum = safeLog10AddOffset(Decimal.sub(state.pointsLog, d.costLog), Math.pow(10, m) - 1, 1);
-            let n = Decimal.div(logSum, m).floor().toNumber();
-            if (!state.isInfinityBroken) n = Math.min(n, Math.floor((NUMBER_LIMIT_LOG - Decimal.fromValue_noAlloc(d.costLog).toNumber() + 1e-12) / m) + 1);
-            return Math.max(0, n);
+            let maxN = Decimal.div(logSum, m).floor().toNumber();
+            if (!state.isInfinityBroken) maxN = Math.min(maxN, Math.floor((NUMBER_LIMIT_LOG - Decimal.fromValue_noAlloc(d.costLog).toNumber() + 1e-12) / m) + 1);
+            maxN = Math.max(1, maxN);
+            if (buyQuantity === 'max') return maxN;
+
+            let targetQty = 1;
+            if (typeof buyQuantity === 'number') targetQty = Math.max(0, Math.floor(buyQuantity));
+            else targetQty = parseInt(buyQuantity, 10) || 1;
+
+            if (state.exhibitionSlots && state.exhibitionSlots.includes('sc_gear')) {
+                const pMult = (typeof Calc !== 'undefined' && typeof Calc.getSculpturePolishMultiplier === 'function') ? Calc.getSculpturePolishMultiplier('sc_gear') : 1.0;
+                targetQty = Math.round(targetQty * (2 * pMult));
+            }
+            return Math.min(maxN, Math.max(0, targetQty));
         },
 
         getTickAffordable: function(buyQuantity) {
@@ -138,6 +148,7 @@
             let mult = DIMENSION_COST_MULTIPLIERS[id];
             if (state.upgrades.includes('eff_invest')) mult = Math.pow(mult, 0.9);
             if (state.upgrades.includes('rusty_gear')) mult = Math.pow(mult, 0.95);
+            if (id === 0 && state.achievements.includes('t1_100')) mult = Math.pow(mult, 0.9);
             if (state.activeChallenge === 5) mult = Math.pow(mult, 2.0);
             if (state.activeChallenge === 9) {
                 const power = ((state.challengeLevels && state.challengeLevels[9]) || 0) >= 5 ? 3.0 : 2.0;
@@ -158,23 +169,12 @@
             if (typeof Calc !== 'undefined' && typeof Calc.canBuyDimension === 'function' && !Calc.canBuyDimension(id)) return;
             const d = state.dimensions[id];
             if (!d || decLt(state.pointsLog, Decimal.sub(d.costLog, 1e-12))) return;
-            const aff = this.getAffordable(id, buyQuantity);
-            let baseQty = 1;
-            if (buyQuantity === 'max') baseQty = aff;
-            else if (buyQuantity === '10') baseQty = 10;
-            else if (buyQuantity === '100') baseQty = 100;
-            else if (typeof buyQuantity === 'number') baseQty = buyQuantity;
-            else baseQty = parseInt(buyQuantity) || 1;
-
-            if (state.exhibitionSlots && state.exhibitionSlots.includes('sc_gear') && buyQuantity !== 'max') {
-                const pMult = (typeof Calc !== 'undefined' && typeof Calc.getSculpturePolishMultiplier === 'function') ? Calc.getSculpturePolishMultiplier('sc_gear') : 1.0;
-                baseQty = Math.round(baseQty * (2 * pMult));
-            }
-            const n = Math.min(aff, baseQty);
+            const n = this.getAffordable(id, buyQuantity);
             if (n <= 0) return;
             const cL = this.getBuyCostLog(id, n);
             if (decLt(state.pointsLog, Decimal.sub(cL, 1e-12))) return;
             state.pointsLog = subLog(state.pointsLog, cL);
+            if (typeof Calc !== 'undefined' && typeof Calc.syncTrialRawPoints === 'function') Calc.syncTrialRawPoints();
             state.dimensions[id].bought += n; state.dimensions[id].countLog = addLog(state.dimensions[id].countLog, Math.log10(n));
             let mult = DIMENSION_COST_MULTIPLIERS[id];
             if (state.upgrades.includes('eff_invest')) mult = Math.pow(mult, 0.9);
@@ -201,8 +201,11 @@
             const cL = this.getTickBuyCostLog(actualN);
             if (decLt(state.pointsLog, Decimal.sub(cL, 1e-12))) return;
             state.pointsLog = subLog(state.pointsLog, cL);
+            if (typeof Calc !== 'undefined' && typeof Calc.syncTrialRawPoints === 'function') Calc.syncTrialRawPoints();
             state.tickReductionCount += actualN;
             let mult = 10; if (state.upgrades.includes('eff_invest')) mult = 8; if (state.upgrades.includes('rusty_gear')) mult = 7;
+            const ic5Reward = Calc.getChallengeReward(5);
+            if (Calc.isPostBC() && typeof ic5Reward === 'number') mult = Math.pow(mult, ic5Reward);
             let m = Math.log10(mult);
             if (state.upgrades.includes('bi_rust_upg_2')) m *= 0.95;
             state.tickCostLog = Decimal.add(state.tickCostLog, Decimal.mul(m, actualN));
@@ -212,7 +215,14 @@
             let costLog = Calc.getUpgradeCostLog(u, prefix);
             let arr = prefix.includes('inf') ? state.infinityUpgrades : (prefix.includes('et') ? state.eternalUpgrades : state.upgrades);
             
-            if (decGte(state[pointsKey], Decimal.sub(costLog, 1e-12)) && !arr.includes(u.id)) { state[pointsKey] = subLog(state[pointsKey], costLog); arr.push(u.id); return true; }
+            if (decGte(state[pointsKey], Decimal.sub(costLog, 1e-12)) && !arr.includes(u.id)) {
+                state[pointsKey] = subLog(state[pointsKey], costLog);
+                if (pointsKey === 'pointsLog' && typeof Calc !== 'undefined' && typeof Calc.syncTrialRawPoints === 'function') {
+                    Calc.syncTrialRawPoints();
+                }
+                arr.push(u.id);
+                return true;
+            }
             return false;
         }
     };
@@ -225,6 +235,7 @@
             if (seconds <= 0) return;
             const simSeconds = Math.min(seconds, 86400), steps = 500, dt = simSeconds / steps;
             let efficiency = state.upgrades.includes('offline_gear') ? 0.8 : 0.5;
+            if (state.upgrades.includes('auto_refine')) efficiency += 0.15;
             if (state.exhibitionSlots && state.exhibitionSlots.includes('sc_chronos_dial')) {
                 const pMult = (typeof Calc !== 'undefined' && typeof Calc.getSculpturePolishMultiplier === 'function') ? Calc.getSculpturePolishMultiplier('sc_chronos_dial') : 1.0;
                 efficiency += 0.30 * pMult;
@@ -266,7 +277,7 @@
             }
             state.hasOfflineTime = true; state.offlineSeconds = seconds; state.offlinePointsLog = state.pointsLog; 
             const totalAdd = seconds, effectiveAdd = simSeconds * efficiency;
-            state.totalRealTime += totalAdd; state.totalGameTime += effectiveAdd; state.prestigeRealTime += totalAdd; state.prestigeGameTime += effectiveAdd; state.infinityRealTime += totalAdd; state.infinityGameTime += effectiveAdd; state.eternityRealTime += totalAdd; state.eternityGameTime += effectiveAdd;
+            state.totalRealTime += totalAdd; state.totalGameTime += effectiveAdd; state.prestigeRealTime += totalAdd; state.prestigeGameTime += effectiveAdd; state.infinityRealTime += totalAdd; state.infinityGameTime += effectiveAdd; state.eternityRealTime += totalAdd; state.eternityGameTime += effectiveAdd; state.crystallizationRealTime = (state.crystallizationRealTime || 0) + totalAdd; state.crystallizationGameTime = (state.crystallizationGameTime || 0) + effectiveAdd;
         }
     };
 
@@ -281,6 +292,25 @@
         ...OfflineSim,
 
 
+
+        applyRustGain: function(gainLog) {
+            if (!decGt(gainLog, -Infinity)) return;
+            if (state.activeCrystalTrial) {
+                if (state.trialRawPointsLog === undefined || state.trialRawPointsLog === null) {
+                    state.trialRawPointsLog = (typeof Calc !== 'undefined' && typeof Calc.invertTrialLogCompression === 'function')
+                        ? Calc.invertTrialLogCompression(state.pointsLog, state.activeCrystalTrial)
+                        : Decimal.fromValue_noAlloc(state.pointsLog);
+                }
+                state.trialRawPointsLog = addLog(state.trialRawPointsLog, gainLog);
+                state.pointsLog = (typeof Calc !== 'undefined' && typeof Calc.applyTrialLogCompression === 'function')
+                    ? Calc.applyTrialLogCompression(state.trialRawPointsLog, state.activeCrystalTrial)
+                    : state.trialRawPointsLog;
+            } else {
+                if (decGt(Decimal.sub(state.pointsLog, gainLog), 14)) state.pendingPointsLog = addLog(state.pendingPointsLog, gainLog);
+                else state.pointsLog = addLog(state.pointsLog, gainLog);
+            }
+            state.totalRustLog = addLog(state.totalRustLog !== undefined ? state.totalRustLog : new Decimal(-Infinity), gainLog);
+        },
 
         produce: function(dt) {
             if (dt <= 0) return;
@@ -344,23 +374,14 @@
             const dtLog = Math.log10(dt);
             
             // 自動クリック生産 (Eternity Upgrade / Scraper Sculpture / Precision Chisel)
-            let clicksPerSec = 0;
-            if (state.eternalUpgrades.includes('et_auto_p')) clicksPerSec += 10;
-            if (state.exhibitionSlots && state.exhibitionSlots.includes('sc_scraper')) {
-                const pMult = (typeof Calc !== 'undefined' && typeof Calc.getSculpturePolishMultiplier === 'function') ? Calc.getSculpturePolishMultiplier('sc_scraper') : 1.0;
-                clicksPerSec += (1 * pMult);
-            }
-            if (state.exhibitionSlots && state.exhibitionSlots.includes('sc_precision_chisel')) {
-                const pMult = (typeof Calc !== 'undefined' && typeof Calc.getSculpturePolishMultiplier === 'function') ? Calc.getSculpturePolishMultiplier('sc_precision_chisel') : 1.0;
-                clicksPerSec += (9 * pMult);
-            }
-            if (typeof Calc !== 'undefined' && typeof Calc.hasExhibitionSynergy === 'function' && Calc.hasExhibitionSynergy('master_workshop')) {
-                clicksPerSec *= 2;
-            }
+            const clicksPerSec = (typeof Calc !== 'undefined' && typeof Calc.getAutoClickRate === 'function')
+                ? Calc.getAutoClickRate()
+                : 0;
             if (clicksPerSec > 0) {
                 const autoClickLog = this.getClickPowerLog().add(Math.log10(clicksPerSec)).add(dtLog);
-                if (decGt(Decimal.sub(state.pointsLog, autoClickLog), 14)) state.pendingPointsLog = addLog(state.pendingPointsLog, autoClickLog);
-                else state.pointsLog = addLog(state.pointsLog, autoClickLog);
+                this.applyRustGain(autoClickLog);
+                if (!state.autoStats) state.autoStats = { dimBuys: 0, tickBuys: 0, upgradeBuys: 0, crunches: 0, prestiges: 0, sacrifices: 0, autoClicks: 0 };
+                state.autoStats.autoClicks = (state.autoStats.autoClicks || 0) + (clicksPerSec * dt);
             }
 
             // 次次元による生産 (T8 -> T1)
@@ -384,36 +405,20 @@
                 }
             }
 
-            // Rust生産元次元の決定 (通常は T1: id 0, CT3では T5: id 4)
-            const rustProducerId = (state.activeCrystalTrial === 3) ? 4 : 0;
-            const canProduceRust = (typeof Calc !== 'undefined' && typeof Calc.isDimensionActive === 'function')
-                ? Calc.isDimensionActive(rustProducerId)
-                : true;
+            // Rust生産 (単一ソース: Calc.getEffectiveRawRustRateLog)
+            const effRateLog = (typeof Calc !== 'undefined' && typeof Calc.getEffectiveRawRustRateLog === 'function')
+                ? Calc.getEffectiveRawRustRateLog()
+                : new Decimal(-Infinity);
 
-            if (canProduceRust && decGt(state.dimensions[rustProducerId].countLog, -Infinity)) { 
-                const rawProdRateLog = Decimal.add(state.dimensions[rustProducerId].countLog, Math.log10(state.dimensions[rustProducerId].baseProduction)).add(this.getDimMultLog(rustProducerId));
-                
-                // 健全なRust生産ソフトキャップ (RPS減衰および過剰生産の自然な頭打ち)
-                const limit = (typeof Calc !== 'undefined' && Calc.getRustSoftcapLimit) ? Calc.getRustSoftcapLimit() : 10000.0;
-                const curP = (state.pointsLog instanceof Decimal) ? state.pointsLog.toNumber() : (Number(state.pointsLog) || 0);
-                const factor = (typeof Calc !== 'undefined' && Calc.getRustSoftcapFactor) ? Calc.getRustSoftcapFactor(state.pointsLog) : 1.0;
-                let effRateLog = (rawProdRateLog instanceof Decimal) ? rawProdRateLog.toNumber() : Number(rawProdRateLog);
-
-                if (curP >= limit || effRateLog > limit) {
-                    if (effRateLog > limit) {
-                        const excessRate = effRateLog - limit;
-                        effRateLog = limit + Math.log10(1 + excessRate * factor * 0.01);
-                    } else {
-                        effRateLog = effRateLog + Math.log10(factor);
-                    }
-                }
-
-                const prodLog = new Decimal(effRateLog).add(dtLog);
+            if (decGt(effRateLog, -Infinity)) {
+                const prodLog = Decimal.add(effRateLog, dtLog);
 
                 if (state.activeCrystalTrial) {
                     // 試練中: 内部的には生対数 state.trialRawPointsLog を積算し、表示・判定用 pointsLog は圧縮関数を通して更新
                     if (state.trialRawPointsLog === undefined || state.trialRawPointsLog === null) {
-                        state.trialRawPointsLog = Decimal.fromValue_noAlloc(state.pointsLog);
+                        state.trialRawPointsLog = (typeof Calc !== 'undefined' && typeof Calc.invertTrialLogCompression === 'function')
+                            ? Calc.invertTrialLogCompression(state.pointsLog, state.activeCrystalTrial)
+                            : Decimal.fromValue_noAlloc(state.pointsLog);
                     }
                     state.trialRawPointsLog = addLog(state.trialRawPointsLog, prodLog);
                     state.pointsLog = (typeof Calc !== 'undefined' && typeof Calc.applyTrialLogCompression === 'function')
@@ -423,6 +428,7 @@
                     if (decGt(Decimal.sub(state.pointsLog, prodLog), 14)) state.pendingPointsLog = addLog(state.pendingPointsLog, prodLog);
                     else state.pointsLog = addLog(state.pointsLog, prodLog);
                 }
+                state.totalRustLog = addLog(state.totalRustLog !== undefined ? state.totalRustLog : new Decimal(-Infinity), prodLog);
             }
 
             // バッファ合算 (低生産量時の精度維持)
@@ -433,6 +439,14 @@
 
             // 無限未到達時のキャップ
             if (!state.isInfinityBroken && decGte(state.pointsLog, NUMBER_LIMIT_LOG)) state.pointsLog = new Decimal(NUMBER_LIMIT_LOG);
+
+            // 最大保有錆・累計獲得錆の整合性維持
+            if (state.maxPointsLog === undefined || state.maxPointsLog === null || decGt(state.pointsLog, state.maxPointsLog)) {
+                state.maxPointsLog = Decimal.fromValue_noAlloc(state.pointsLog);
+            }
+            if (state.totalRustLog === undefined || state.totalRustLog === null || decLt(state.totalRustLog, state.maxPointsLog)) {
+                state.totalRustLog = Decimal.fromValue_noAlloc(state.maxPointsLog);
+            }
             
             // パッシブIP獲得 (10% ＝ 対数で -1.0)
             if (state.infinityUpgrades.includes('passive_crunch')) {
@@ -461,19 +475,57 @@
         },
 
         getTotalIPPerSecLog: function() {
+            if (window.debugSpeed === 0) return new Decimal(-Infinity);
+
             const gainLog = this.getInfGainLog();
             let ipsPassiveLog = new Decimal(-Infinity);
             if (state.infinityUpgrades.includes('passive_crunch') && decGt(gainLog, -Infinity)) {
-                ipsPassiveLog = gainLog.sub(1.0);
+                const passiveMult = state.achievements.includes('ach_84') ? 0.3 : 0.1;
+                ipsPassiveLog = gainLog.add(Math.log10(passiveMult));
             }
 
             let ipsActiveLog = new Decimal(-Infinity);
-            const crunchAutobuyerActive = state.autobuyers.crunch && ((state.challengeLevels && state.challengeLevels[6] >= 1) || state.eternalUpgrades.includes('et_auto_inf'));
-            if (crunchAutobuyerActive && decGt(gainLog, -Infinity)) {
-                const now = Date.now();
-                const lastCrunch = state.lastCrunchTime || now;
-                const T = Math.max(0.001, (now - lastCrunch) / 1000);
-                ipsActiveLog = gainLog.sub(Math.log10(T));
+            const crunchAutobuyerActive = state.autobuyers && state.autobuyers.crunch && ((state.challengeLevels && state.challengeLevels[6] >= 1) || state.eternalUpgrades.includes('et_auto_inf'));
+            if (crunchAutobuyerActive) {
+                const reward = (typeof Calc !== 'undefined' && Calc.getChallengeReward) ? Calc.getChallengeReward(6) : 30;
+                const settings = (state.autobuyers && state.autobuyers.crunchSettings) || { mode: 'fixed', value: '308', minTimeLimit: 5 };
+
+                // 最小サイクル時間の下限を実仕様に合わせて設定 (0.001s除算による1000倍水増しバグを防止)
+                let minCycleSec = 1.0;
+                if (reward === 'precision') {
+                    if (settings.mode === 'peak') {
+                        minCycleSec = Math.max(1.0, Number(settings.minTimeLimit) || 5);
+                    } else if (settings.mode === 'time') {
+                        const tRes = (typeof validatePrecisionInput === 'function') ? validatePrecisionInput(settings.value, 'time') : { valid: true, seconds: Number(settings.value) || 1 };
+                        minCycleSec = Math.max(1.0, tRes.valid ? tRes.seconds : 1.0);
+                    }
+                } else if (typeof reward === 'number') {
+                    minCycleSec = Math.max(1.0, reward);
+                }
+
+                // 1) 現周回の実経過時間ベースの効率
+                if (decGt(gainLog, -Infinity)) {
+                    const now = Date.now();
+                    const lastCrunch = state.lastCrunchTime || now;
+                    const elapsedSec = Math.max(
+                        minCycleSec,
+                        Number(state.infinityRealTime) || 0,
+                        (now - lastCrunch) / 1000
+                    );
+                    ipsActiveLog = gainLog.sub(Math.log10(elapsedSec));
+                }
+
+                // 2) クランチ直後 (gainLog が -Infinity) のみ直近履歴の平均レートを参照して表示のちらつきを防止
+                if (!decGt(ipsActiveLog, -Infinity) && state.historyLog && Array.isArray(state.historyLog.infinity) && state.historyLog.infinity.length > 0) {
+                    const latest = state.historyLog.infinity[0];
+                    if (latest && latest.gainLog !== undefined && latest.realTime > 0) {
+                        const histGain = new Decimal(latest.gainLog);
+                        if (decGt(histGain, -Infinity)) {
+                            const histSec = Math.max(minCycleSec, Number(latest.realTime));
+                            ipsActiveLog = histGain.sub(Math.log10(histSec));
+                        }
+                    }
+                }
             }
 
             if (!decGt(ipsActiveLog, -Infinity) && !decGt(ipsPassiveLog, -Infinity)) {

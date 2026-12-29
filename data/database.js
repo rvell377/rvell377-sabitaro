@@ -11,8 +11,8 @@ window.GAME_DATA = {
         { id: 'pre_20', goal: 20, name: '熟練の研磨', desc: '通常強化（Upgrades）を転生後も維持' },
         { id: 'pre_rust_185', goalRust: 170, name: '重力の克服', desc: '「錆の重力」デバフによる減衰を 50% 軽減する' },
         { id: 'pre_rust_240', goalRust: 220, name: '大気圏突破', desc: '「大気圏ドラッグ」による生産制限を緩和する' },
-        { id: 'pre_180', goal: 180, name: '共鳴の調律', desc: '全次元生産力が「累計転生回数」に応じて増加' },
-        { id: 'pre_cnt_250', goal: 80, name: '職人の意地', desc: '「錆の重力」デバフをさらに 30% 軽減する' }
+        { id: 'pre_cnt_250', goal: 80, name: '職人の意地', desc: '「錆の重力」デバフをさらに 30% 軽減する' },
+        { id: 'pre_180', goal: 180, name: '共鳴の調律', desc: '全次元生産力が「累計転生回数」に応じて増加' }
     ],
 
     // 無限マイルストーン (v0.1.4 新設)
@@ -23,7 +23,7 @@ window.GAME_DATA = {
         { id: 'inf_mile_3', goal: 3, name: '永続する記憶', desc: 'BC実行時に転生マイルストーンがリセットされなくなる' },
         { id: 'inf_mile_4', goal: 4, name: '基盤の強化', desc: '初期錆を 1e10 に引き上げ / 無限強化のコストを 20% 軽減' },
         { id: 'inf_mile_5', goal: 5, name: '高速研磨', desc: '自動購入機の間隔を 20% 短縮 / PP獲得の減衰を大幅に緩和' },
-        { id: 'inf_mile_7', goal: 7, name: '職人の矜持', desc: '無限強化の効果を +10% 強化 / IP獲得量を 10倍 にする' },
+        { id: 'inf_mile_7', goal: 7, name: '職人の矜持', desc: '無限強化（無限の加速・無限の研磨）の効果を2乗に強化 / IP獲得量を 10倍 にする' },
         { id: 'inf_mile_10', goal: 10, name: '無限の自動化', desc: '転生を精密自動化（固定・相対・時間）可能にする' },
         { id: 'inf_mile_20', goal: 20, name: '職人の誇り', desc: '全次元の生産力が BC回数に応じて増加' },
         { id: 'inf_mile_50', goal: 50, name: '限界突破の予兆', desc: '限界突破 (BI) のコストを 50% 軽減' },
@@ -38,21 +38,21 @@ window.GAME_DATA = {
             goalCrystCount: 1,
             goalMass: 10,
             name: '初晶の記憶',
-            desc: '転生（Prestige）の獲得PPの 10%/秒 を自動獲得'
+            desc: '転生（Prestige）の獲得PPの 10%/秒 を自動獲得 ＆ 転生マイルストーン主要枠（4PP・20回転生）を保持'
         },
         {
             id: 'cryst_mile_2',
             goalCrystCount: 2,
             goalMass: 50,
             name: '極限加速機',
-            desc: 'オートバイヤーの動作インターバルが 50% 短縮'
+            desc: 'オートバイヤーの動作インターバルが 50% 短縮 ＆ 無限マイルストーン（IM1・3・4・5）を保持'
         },
         {
             id: 'cryst_mile_3',
             goalCrystCount: 3,
             goalMass: 150,
             name: '記憶の恒久定着 I',
-            desc: '結晶化リセット時、通常アップグレードを100%保持'
+            desc: '結晶化リセット時、通常アップグレードを100%保持 ＆ 無限マイルストーン（IM10・自動転生）を保持'
         },
         {
             id: 'cryst_mile_4',
@@ -67,7 +67,7 @@ window.GAME_DATA = {
             goalMass: 1500,
             trialReq: 1,
             name: '無限試練の自動突破 I',
-            desc: '通常無限挑戦（IC Lv.1〜4）を自動一括クリア扱い、IC1〜4ボーナス常時適用（CT1クリア必須）'
+            desc: '通常無限挑戦（IC Lv.1〜4）を自動一括クリア扱い ＆ IM50保持 ＆ 常に無限限界突破(BI)状態を維持（CT1クリア必須）'
         },
         {
             id: 'cryst_mile_6',
@@ -112,37 +112,37 @@ window.GAME_DATA = {
     upgrades: [
         { id: 'click1', name: '強靭な腕', desc: 'クリック獲得量2倍', cost: 500, effect: 2, type: 'click' },
         { id: 'click2', name: 'チタンの爪', desc: 'クリック獲得量5倍', cost: 5000, effect: 5, type: 'click' },
-        { id: 't1_eff', name: '鋼鉄 of the ヘラ', desc: 'T1効率2倍', cost: 2000, effect: 2, type: 'dim', dimId: 0 },
+        { id: 't1_eff', name: '鋼鉄のヘラ', desc: 'T1効率2倍', cost: 2000, effect: 2, type: 'dim', dimId: 0 },
         { id: 't2_eff', name: '自動噴霧器', desc: 'T2効率2倍', cost: 20000, effect: 2, type: 'dim', dimId: 1 },
         { id: 'global_1', name: '研磨の極意', desc: '全次元効率1.5倍', cost: 1e5, effect: 1.5, type: 'global' },
         { id: 'resonance', name: '錆の共鳴', desc: '錆の所持量で全次元強化', cost: 1e9, type: 'resonance' },
         { id: 'ach_boost', name: '実績の重圧', desc: '実績ボーナスを2%に強化', cost: 1e12, type: 'special' },
         { id: 'dim_mult_up', name: '次元の深化', desc: '10個購入毎の倍率を1.8倍に', cost: 1e15, type: 'special' },
         { id: 'rust_chain', name: '錆の連鎖', desc: '下位次元数で上位をボーナス', cost: 1e15, type: 'synergy' },
-        { id: 'speed_polish', name: '高速研磨', desc: '累計クリック数で生産アップ', cost: 1e18, type: 'click_total' },
+        { id: 'speed_polish', name: '高速研磨', desc: '累計クリック数でクリック力アップ', cost: 1e18, type: 'click_total' },
         { id: 'mem_echo', name: '記憶の残滓', desc: '累計記憶数で全次元強化', cost: 1e21, type: 'prestige_total' },
         { id: 'eff_invest', name: '効率的投資', desc: 'コスト増加率を10%軽減', cost: 1e40, type: 'cost_reduction' },
         { id: 'rust_grav', name: '錆の重力', desc: '錆の桁数でT1強化', cost: 1e25, type: 'dynamic' },
-        { id: 'click_combo', name: '研磨の極意', desc: '累計クリックでクリック強化', cost: 1e30, type: 'dynamic' },
+        { id: 'click_combo', name: '連続研磨の極意', desc: '累計クリックでクリック強化', cost: 1e30, type: 'dynamic' },
         { id: 'dim_res_2', name: '次元の共鳴(改)', desc: '合計購入数で全体強化', cost: 1e35, type: 'dynamic' },
         { id: 'rusty_gear', name: '錆びた歯車', desc: 'Tickコスト増加を抑制', cost: 1e45, type: 'special' },
         { id: 'ach_scent', name: '実績の残り香', desc: '実績数で全次元指数強化', cost: 1e50, type: 'dynamic' },
         { id: 'bulk_dist', name: 'バルク割引', desc: '一括購入コストを10%軽減', cost: 1e60, type: 'special' },
         { id: 'polish_mem', name: '研磨の記憶', desc: '転生時にわずかな錆を保持', cost: 1e70, type: 'special' },
-        { id: 'rust_chain_2', name: '錆びた鎖', desc: '下位100個毎に上位1.5倍', cost: 1e80, type: 'synergy' },
-        { id: 'pre_boost', name: '短期ブースト', desc: '転生直後1分間生産5倍', cost: 1e15, type: 'dynamic' },
+        { id: 'rust_chain_2', name: '錆びた鎖', desc: '下位1000個毎に上位1.2倍', cost: 1e80, type: 'synergy' },
+        { id: 'pre_boost', name: '短期ブースト', desc: '転生直後1分間生産2倍', cost: 1e15, type: 'dynamic' },
         { id: 'invest_re', name: '投資再分配', desc: '最多購入数で最少購入を強化', cost: 1e40, type: 'dynamic' },
         { id: 'mem_refine', name: '記憶の精錬', desc: 'PPによる倍率をさらに1.1乗', cost: 1e100, type: 'special' },
         { id: 'dim_resonance', name: '次元共鳴', desc: '全次元の最小購入数でPP獲得増', cost: 1e150, special: true },
         { id: 'rust_trans', name: '錆の超越', desc: '記憶による倍率をさらに1.1乗する', cost: 1e200, special: true },
         { id: 'offline_gear', name: '自動研磨ギア', desc: 'オフライン生産効率を80%に向上', cost: 1e10, type: 'special' },
 
-        { id: 'auto_refine', name: '自律精錬システム', desc: 'オフライン中もオートバイヤーが100%稼働', cost: 1e20, type: 'special' },
+        { id: 'auto_refine', name: '自律精錬システム', desc: 'オフライン進行効率をさらに +15% 向上', cost: 1e20, type: 'special' },
 
         { id: 'bi_rust_upg_1', name: '高次元スクレイパーの目立て', desc: '通常次元の基本マルチプライヤーが、現在の錆の対数(pointsLog)の1.2乗に比例して増加', costLog: 320, cost: Infinity },
-        { id: 'bi_rust_upg_2', name: '酸化鉄の熱力学安定化', desc: 'ティック低減のコストスケーリング増加幅を常時5%緩やかにする', costLog: 350, cost: Infinity },
+        { id: 'bi_rust_upg_2', name: '酸化鉄の熱力学安定化', desc: '全次元およびTick低減のコストスケーリング増加幅を常時5%緩やかにする', costLog: 350, cost: Infinity },
         { id: 'bi_rust_upg_3', name: '時間加速の残響', desc: 'オートバイヤーの動作間隔を、所持しているIPの量に応じて最大20%短縮', costLog: 450, cost: Infinity },
-        { id: 'bi_rust_upg_4', name: '無限腐食の触媒', desc: '供犠の倍率計算において、最低保証値を+10し、成長指数を1.1倍にする', costLog: 600, cost: Infinity }
+        { id: 'bi_rust_upg_4', name: '無限腐食の触媒', desc: '供犠の倍率計算において、最低保証値(対数)を+10し、成長指数を1.1倍にする', costLog: 600, cost: Infinity }
     ],
     // 無限アップグレード: 無限錆（∞錆）を消費
     infinityUpgrades: [
@@ -162,7 +162,7 @@ window.GAME_DATA = {
         { id: 'latent_mem', name: '潜在的記憶', desc: '記憶数でIP獲得量アップ', cost: 1e8, type: 'dynamic' },
         { id: 'gal_polish', name: '銀河の研磨', desc: 'Tick回数で生産指数強化', cost: 1e10, type: 'dynamic' },
         { id: 'passive_crunch', name: '放置クランチ', desc: '毎秒IPを自動獲得', cost: 1e12, type: 'special' },
-        { id: 'inf_keep_2', name: '無限保持', desc: '永久後に無限強化半分維持', cost: 1e15, type: 'special' },
+        { id: 'inf_keep_2', name: '無限保持', desc: '永久リセット後もこの無限強化を維持（永久層はv0.2.0で拡張予定）', cost: 1e15, type: 'special' },
         { id: 'break_after', name: '限界突破の余波', desc: '超過分でIP倍率上昇', cost: 1e20, type: 'dynamic' }
     ],
     // 挑戦 (Infinity Challenges): 多段階レベル制 (v0.1.4 難易度再編版)
@@ -195,49 +195,54 @@ window.GAME_DATA = {
         },
         { 
             id: 6, name: '第6挑戦', desc: '実績ボーナス無効下で目標達成', 
-            goalLogs: [35, 85, 160, 250, 308, 550, 1100, 2000],
+            goalLogs: [35, 85, 160, 250, 308, 1200, 3500, 12000],
             rewardType: 'autobuyer', targetDim: 'crunch',
-            maxLevel: 5
+            maxLevel: 5,
+            postCrystMaxLevel: 8
         },
         { 
             id: 7, name: '第7挑戦', desc: '「錆の重力」デバフ下で目標達成', 
-            goalLogs: [30, 80, 150, 240, 308, 600, 1400, 2800],
+            goalLogs: [30, 80, 150, 240, 308, 1500, 4500, 15000],
             rewardType: 'mult', targetDim: 'gravity',
-            maxLevel: 5
+            maxLevel: 5,
+            postCrystMaxLevel: 8
         },
         { 
             id: 8, name: '第8挑戦', desc: '供犠効率低下下で目標達成', 
-            goalLogs: [35, 90, 170, 260, 308, 700, 1800, 3500],
+            goalLogs: [35, 90, 170, 260, 308, 1800, 5000, 18000],
             rewardType: 'mult', targetDim: 'sacrifice',
-            maxLevel: 5
+            maxLevel: 5,
+            postCrystMaxLevel: 8
         },
         { 
             id: 9, name: '精密作業', desc: '第1〜第7次元の生産力が 0 になり、第8次元のみが機能する。また購入コストの増加率が大幅に上昇する。', 
-            goalLogs: [15, 50, 120, 220, 308, 600, 1500, 3000], 
+            goalLogs: [15, 50, 120, 220, 308, 1600, 4800, 16000], 
             rewardType: 'interval', targetDim: 'all',
-            maxLevel: 5
+            maxLevel: 5,
+            postCrystMaxLevel: 8
         },
         { 
             id: 10, name: '次元崩壊', desc: '全ての生産倍率（記憶、実績等）が無効化される。', 
-            goalLogs: [20, 60, 140, 250, 308, 700, 2000, 4000], 
+            goalLogs: [20, 60, 140, 250, 308, 1000, 3000, 10000], 
             rewardType: 'mult', targetDim: 'ip',
-            maxLevel: 5
+            maxLevel: 5,
+            postCrystMaxLevel: 8
         }
     ],
     // 永久アップグレード: 永錆を消費
     eternityUpgrades: [
-        { id: 'et_mult1', name: '永久の加速', desc: '全次元 10^10 倍', cost: 1, type: 'global' },
+        { id: 'et_mult1', name: '永久の加速', desc: '全次元 10^10 倍', cost: 1, type: 'global', comingSoon: true },
         { id: 'et_auto_inf', name: '無限の自動化', desc: 'クランチを自動化', cost: 10, type: 'special' },
         { id: 'et_keep_inf', name: '無限の残響', desc: '永久後も無限強化を維持', cost: 50, type: 'special' },
         { id: 'et_auto_p', name: '永遠の自動研磨', desc: 'クリック力を生産に加算', cost: 1e2, type: 'special' },
         { id: 'rust_cau', name: '錆びた因果律', desc: 'IPで通常強化コスト激減', cost: 1e3, type: 'special' },
-        { id: 'dim_ext', name: '次元の拡張', desc: '全生産量 10^100 倍', cost: 1e5, type: 'global' },
+        { id: 'dim_ext', name: '次元の拡張', desc: '全生産量 10^100 倍', cost: 1e5, type: 'global', comingSoon: true },
         { id: 'ach_sq', name: '実績の二乗', desc: '実績ボーナスを二乗', cost: 1e7, type: 'special' },
         { id: 'time_dil', name: '時間膨張', desc: 'ゲーム速度 1.2倍', cost: 1e10, type: 'special' },
-        { id: 'sac_god', name: '供犠の神', desc: '供犠がリセットなしに', cost: 1e15, type: 'special' },
+        { id: 'sac_god', name: '供犠の神', desc: '供犠がリセットなしに', cost: 1e15, type: 'special', comingSoon: true },
         { id: 'inf_echo_2', name: '無限の残響(改)', desc: '全自動機を永続化', cost: 1e20, type: 'special' },
-        { id: 'et_bulk', name: 'エターナルバルク', desc: '最大購入数を拡張', cost: 1e30, type: 'special' },
-        { id: 'et_cat', name: '永錆の触媒', desc: '永錆でIP獲得を爆増', cost: 1e50, type: 'dynamic' },
+        { id: 'et_bulk', name: 'エターナルバルク', desc: '最大購入数を拡張', cost: 1e30, type: 'special', comingSoon: true },
+        { id: 'et_cat', name: '永錆の触媒', desc: '永錆でIP獲得を爆増', cost: 1e50, type: 'dynamic', comingSoon: true },
         { id: 'sabi_satori', name: '錆太郎の悟り', desc: '全生産を1.01乗', cost: 1e100, type: 'special' }
     ],
     // 実績 (Achievements)
@@ -273,28 +278,28 @@ window.GAME_DATA = {
         { id: 'sac_10', icon: '🪞', name: '八咫の鏡', desc: '供犠倍率1e10到達', hint: '次元を貪欲に喰らい尽くし、供犠の鏡を極限まで磨く', effect: "供犠倍率 1.5倍", check: (s) => Decimal.gte(s.sacrificeMultiplierLog, 10) , visibilityCheck: (s) => true },
         { id: 'click_100k', icon: '⚡', name: '神速の指先', desc: '100,000回クリック', hint: '指先の修練を極限まで高める', effect: "クリックパワー 10倍", check: (s) => s.totalClicks >= 100000 , visibilityCheck: (s) => true },
         { id: 'ach_20', icon: '🏅', name: 'ベテラン職人', desc: '実績を20個解除', hint: '職人としての実績を積み重ねる', effect: "全次元生産 1.5倍", check: (s) => s.achievements.length >= 20 , visibilityCheck: (s) => true },
-        { id: 'fast_pre_10', icon: '💨', name: '一瞬の追憶', desc: '10秒以内に転生', hint: '前回の転生から瞬く間に再転生を遂げる', effect: "記憶獲得 1.2倍", check: (s) => Decimal.gte(s.pointsLog, 12) && (Date.now() - s.lastPrestigeTime) < 10000 , visibilityCheck: (s) => true },
+        { id: 'fast_pre_10', icon: '💨', name: '一瞬の追憶', desc: '10秒以内に転生', hint: '前回の転生から瞬く間に再転生を遂げる', effect: "記憶獲得 1.2倍", check: (s) => Decimal.gte(s.pointsLog, 20) && (Date.now() - s.lastPrestigeTime) < 10000 , visibilityCheck: (s) => true },
         { id: 'inf_1k', icon: '🌀', name: '無限の深淵', desc: '無限回数1000回', hint: '深淵なる無限のループを数え切れないほど繰り返す', effect: "全次元生産 5倍", check: (s) => s.totalInfinityCount >= 1000 , visibilityCheck: (s) => s.infinityCount >= 1 || Decimal.gte(s.pointsLog, 308.25) },
         { id: 'news_20', icon: '📰', name: 'ニュースマニア', desc: 'ニュース20回切替', hint: '街の噂話やニュースに熱心に耳を傾ける', effect: "全次元生産 1.1倍", check: (s) => s.newsSeen >= 20 , visibilityCheck: (s) => true },
-        { id: 'no_click_pre', icon: '🧘', name: '無心', desc: '無クリック転生量到達', hint: '一切手を触れず、無心の境地で転生量へ到達する', effect: "全次元生産 1.5倍", check: (s) => Decimal.gte(s.pointsLog, 12) && s.totalClicks === 0 , visibilityCheck: (s) => true },
+        { id: 'no_click_pre', icon: '🧘', name: '無心', desc: '無クリック転生量到達', hint: '一切手を触れず、無心の境地で転生量へ到達する', effect: "全次元生産 1.5倍", check: (s) => Decimal.gte(s.pointsLog, 20) && s.totalClicks === 0 , visibilityCheck: (s) => true },
         { id: 'reach_308', icon: '💥', name: '計算機の悲鳴', desc: '1.79e308到達', hint: '計算機の処理限界を超える錆を蓄積する', effect: "∞錆獲得 2倍", check: (s) => Decimal.gte(s.pointsLog, 308.25) , visibilityCheck: (s) => s.infinityCount >= 1 || Decimal.gte(s.pointsLog, 308.25) },
         { id: 'break_inf_act', icon: '🔓', name: '限界への挑戦', desc: '限界突破を実行', hint: '無限の壁を突き破り、さらなる高みへ限界突破する', effect: "全次元生産 1.2倍", check: (s) => s.isInfinityBroken , visibilityCheck: (s) => s.infinityCount >= 1 || Decimal.gte(s.pointsLog, 308.25) },
         { id: 'reach_e1e5', icon: '🌌', name: 'eの向こう側', desc: '錆を 1.00e100000 (ee5) 以上集める', hint: '想像を絶する超次元の領域へ錆を増殖させる', effect: "全次元生産 1.5倍", check: (s) => Decimal.gte(s.pointsLog, 100000) , visibilityCheck: (s) => s.infinityCount >= 1 || Decimal.gte(s.pointsLog, 308.25) },
-        { id: 'all_auto_on', icon: '🤖', name: '無限の自動研磨', desc: '初期自動購入機（通常次元1〜8・Tick）をすべてONにする', hint: '基礎となる自動購入機 and 時間加速装置をすべて稼働させる', effect: "全次元生産 1.2倍", check: (s) => ['d1','d2','d3','d4','d5','d6','d7','d8','tick'].every(k => s.autobuyers[k] === true) , visibilityCheck: (s) => s.infinityCount >= 1 || Decimal.gte(s.pointsLog, 308.25) },
+        { id: 'all_auto_on', icon: '🤖', name: '無限の自動研磨', desc: '初期自動購入機（通常次元1〜8・Tick）をすべてONにする', hint: '基礎となる自動購入機と時間加速装置をすべて稼働させる', effect: "全次元生産 1.2倍", check: (s) => ['d1','d2','d3','d4','d5','d6','d7','d8','tick'].every(k => s.autobuyers[k] === true) , visibilityCheck: (s) => s.infinityCount >= 1 || Decimal.gte(s.pointsLog, 308.25) },
         { id: 't8_mult_100', icon: '🔔', name: '特異点観測', desc: 'T8倍率 1e100 到達', hint: '最も深い次元の生産倍率を極限まで高める', effect: "T8生産 5倍", check: (s) => s.dimensions[7] && Decimal.gte(Decimal.add(s.dimensions[7].countLog, getDimMultLog(7)), 100) , visibilityCheck: (s) => s.infinityCount >= 1 || Decimal.gte(s.pointsLog, 308.25) },
-        { id: 'ch_overkill', icon: '💀', name: '不屈の魂', desc: '目標10倍の錆獲得', hint: '挑戦目標を遥かに上回る圧倒的な錆で試練をクリアする', effect: "∞錆獲得 1.5倍", check: (s) => { if(!s.activeChallenge) return false; const ch = window.GAME_DATA.challenges.find(c => c.id === s.activeChallenge); return Decimal.gte(s.pointsLog, Math.log10(ch.goal) + 1); } , visibilityCheck: (s) => s.infinityCount >= 1 || Decimal.gte(s.pointsLog, 308.25) },
+        { id: 'ch_overkill', icon: '💀', name: '不屈の魂', desc: '目標10倍の錆獲得', hint: '挑戦目標を遥かに上回る圧倒的な錆で試練をクリアする', effect: "∞錆獲得 1.5倍", check: (s) => { if(!s.activeChallenge) return false; const ch = window.GAME_DATA.challenges.find(c => c.id === s.activeChallenge); if (!ch) return false; const goalLog = (window.Calc && typeof window.Calc.getChallengeGoalLog === 'function') ? window.Calc.getChallengeGoalLog(ch.id) : ((ch.goalLogs && ch.goalLogs[0]) || 16); return Decimal.gte(s.pointsLog, goalLog + 1); } , visibilityCheck: (s) => s.infinityCount >= 1 || Decimal.gte(s.pointsLog, 308.25) },
         { id: 'et_upg_10', icon: '📜', name: '歴史の改変', desc: '永久強化10個所持', hint: '悠久の力を用いた自己強化を数多く揃える', effect: "全次元生産 10倍", check: (s) => s.eternalUpgrades.length >= 10 , visibilityCheck: (s) => s.eternalCount >= 1 },
         { id: 'reach_e1e18', icon: '👁️', name: '神々の黄昏', desc: '錆を ee18 以上集める', hint: '神話の終焉を思わせるほどの無尽蔵な錆を築く', effect: "全次元生産 100倍", check: (s) => Decimal.gte(s.pointsLog, 1e18) , visibilityCheck: (s) => s.eternalCount >= 1 },
-        { id: 'help_all', icon: 'ℹ️', name: '情報の取捨選択', desc: 'ヘルプをすべて閲覧', hint: 'ゲームの取扱説明書（ヘルプ項目）をすべて精読する', effect: "全次元生産 1.1倍", check: (s) => s.helpItemsViewed.length >= Math.min(9, (window.GAME_DATA && window.GAME_DATA.help) ? window.GAME_DATA.help.length : 9) , visibilityCheck: (s) => true },
+        { id: 'help_all', icon: 'ℹ️', name: '情報の取捨選択', desc: 'ヘルプをすべて閲覧', hint: 'ゲームの取扱説明書（ヘルプ項目）をすべて精読する', effect: "全次元生産 1.1倍", check: (s) => s.helpItemsViewed.length >= ((window.GAME_DATA && Array.isArray(window.GAME_DATA.help) && window.GAME_DATA.help.length > 0) ? window.GAME_DATA.help.length : 16) , visibilityCheck: (s) => true },
         { id: 'offline_active', icon: '💤', name: '職人の休息', desc: '離席生産発生', hint: '目を閉じ、休息している間も道具に錆を削らせる', effect: "全次元生産 1.2倍", check: (s) => s.hasOfflineTime , visibilityCheck: (s) => true },
         { id: 'ach_40', icon: '🌟', name: '完璧主義者', desc: '実績40個解除', hint: '数多くの実績を解除し、さらなる高みへ到達する', effect: "全次元生産 2倍", check: (s) => s.achievements.length >= 40 , visibilityCheck: (s) => true },
-        { id: 'inf_500', icon: '🌀', name: '無限の日常', desc: '無限回数500回', hint: '無限のサイクルをさらに深く日常にする', effect: "全次元生産 2倍", check: (s) => s.totalInfinityCount >= 500 },
+        { id: 'inf_500', icon: '🌀', name: '無限の日常', desc: '無限回数500回', hint: '無限のサイクルをさらに深く日常にする', effect: "全次元生産 2倍", check: (s) => s.totalInfinityCount >= 500 , visibilityCheck: (s) => true },
         { id: 'et_50', icon: '🧘', name: '永劫の反復', desc: '永久回数50回', hint: '果てしない時空の旅を何度も反復する', effect: "永錆獲得 1.5倍", check: (s) => s.eternalCount >= 50 , visibilityCheck: (s) => s.eternalCount >= 1 },
         { id: 'reach_e1e100', icon: '🌌', name: '論理の超越', desc: '錆を ee100 以上集める', hint: '論理的な限界を超越した莫大な錆の海を築く', effect: "全次元生産 10倍", check: (s) => Decimal.gte(s.pointsLog, new Decimal("1e100")) , visibilityCheck: (s) => s.infinityCount >= 1 || Decimal.gte(s.pointsLog, 308.25) },
         { id: 'tick_1k', icon: '⏳', name: '時の支配者', desc: 'Tick削減1000回', hint: '時空を加速させる技術の研磨を極限まで重ねる', effect: "ゲーム速度 1.1倍", check: (s) => s.tickReductionCount >= 1000 , visibilityCheck: (s) => s.infinityCount >= 1 || Decimal.gte(s.pointsLog, 308.25) },
         { id: 'sac_100', icon: '🏺', name: '究極の供犠', desc: '供犠倍率1e100到達', hint: '次元の生贄による供犠の鏡を究極まで輝かせる', effect: "供犠倍率 2倍", check: (s) => Decimal.gte(s.sacrificeMultiplierLog, 100) , visibilityCheck: (s) => s.infinityCount >= 1 || Decimal.gte(s.pointsLog, 308.25) },
         { id: 'ach_50', icon: '🎖️', name: '実績ハンター', desc: '実績50個解除', hint: '実績の大半を制覇し、偉業を成し遂げる', effect: "全次元生産 5倍", check: (s) => s.achievements.length >= 50 , visibilityCheck: (s) => s.infinityCount >= 1 || Decimal.gte(s.pointsLog, 308.25) },
-        { id: 'reach_e1e500', icon: '🌠', name: '宇宙の地平', desc: '錆を ee500 以上集める', hint: '宇宙の地平線に迫るほどの天文学的な錆を集める', effect: "全次元生産 100倍", check: (s) => Decimal.gte(s.pointsLog, 500) , visibilityCheck: (s) => s.infinityCount >= 1 || Decimal.gte(s.pointsLog, 308.25) },
+        { id: 'reach_e1e500', icon: '🌠', name: '宇宙の地平', desc: '錆を ee500 以上集める', hint: '宇宙の地平線に迫るほどの天文学的な錆を集める', effect: "全次元生産 100倍", check: (s) => Decimal.gte(s.pointsLog, Decimal.fromString('1e500')) , visibilityCheck: (s) => s.infinityCount >= 1 || Decimal.gte(s.pointsLog, 308.25) },
         { id: 'inf_10k', icon: '🌀', name: '無限の覇者', desc: '無限回数10,000回', hint: '無限の階梯を数万回登りつめ、覇者となる', effect: "全次元生産 10倍", check: (s) => s.totalInfinityCount >= 10000 , visibilityCheck: (s) => s.infinityCount >= 1 || Decimal.gte(s.pointsLog, 308.25) },
         { id: 'et_100', icon: '👑', name: '永遠の君主', desc: '永久回数100回', hint: '永久なる王座に座し、時空の君主となる', effect: "全次元生産 1000倍", check: (s) => s.eternalCount >= 100 , visibilityCheck: (s) => s.eternalCount >= 1 },
         { id: 'click_1m', icon: '🖱️', name: 'クリック・ゴッド', desc: '1,000,000回クリック', hint: '指先の修練を神の領域まで高める', effect: "クリックパワー 100倍", check: (s) => s.totalClicks >= 1000000 , visibilityCheck: (s) => s.infinityCount >= 1 || Decimal.gte(s.pointsLog, 308.25) },
@@ -455,8 +460,8 @@ window.GAME_DATA = {
             id: 'ach_76',
             icon: '🏦',
             name: '記憶の銀行家',
-            desc: '無限マイルストーン50を保持した状態で、PP消費アップグレードを一切買わずにEternityに到達する',
-            hint: '特定の自動化を維持し、かつ一切 of 記憶を消費せずに、時間超越に到達する', effect: '無限錆（IP）獲得量 1.3倍',
+            desc: '無限マイルストーン50を保持した状態で、記憶関連4強化（記憶の残滓・記憶の精錬・次元共鳴・錆の超越）を一切買わずにEternityに到達する',
+            hint: '特定の自動化を維持し、かつ記憶関連の4強化を一切購入せずに、時間超越に到達する', effect: '無限錆（IP）獲得量 1.3倍',
             check: (s) => false, // Handled inside applyReset('eternity')
             visibilityCheck: (s) => s.eternalCount >= 1
         },
@@ -464,7 +469,7 @@ window.GAME_DATA = {
             id: 'ach_77',
             icon: '🔁',
             name: '高速再生ループ',
-            desc: '転生オートバイヤーで、1秒未満の転生を10回連続で実行する',
+            desc: '転生オートバイヤーで、1.5秒以内の転生を10回連続で実行する',
             hint: '瞬く間の生と死を絶え間なく繰り返し、終わらない輪廻の螺旋を創り出す', effect: '転生実行時の初期錆所持量を 1e5倍 にする',
             check: (s) => false, // Handled inside applyReset('prestige')
             visibilityCheck: (s) => true
@@ -603,7 +608,7 @@ window.GAME_DATA = {
             icon: '🌋',
             name: '溶岩流の増殖',
             desc: '錆の秒間生産量（R/s）が 1e1000 (ee3) を突破する',
-            hint: '噴き出す溶岩流のごとく、世界を赤黒い錆の奔流で満たす', effect: '全通常次元生産力 1.0倍',
+            hint: '噴き出す溶岩流のごとく、世界を赤黒い錆の奔流で満たす', effect: '全通常次元生産力 1.15倍',
             check: (s) => {
                 const rpsLog = (s.dimensions[0] && Decimal.gt(s.dimensions[0].countLog, -Infinity))
                     ? Decimal.add(s.dimensions[0].countLog, Math.log10(s.dimensions[0].baseProduction)).add(window.gameLogic ? window.gameLogic.getDimMultLog(0) : 0)
@@ -820,10 +825,228 @@ window.GAME_DATA = {
             hint: '困難な試練の中で30分以上もがき続けた末に、不本意な撤退（Exit）を選択する', effect: 'IC自動セーフティ機能が解放',
             check: (s) => false,
             visibilityCheck: (s) => true
+        },
+        // --- ニュース閲覧実績 (4種) ---
+        {
+            id: 'ach_news_10',
+            icon: '📰',
+            name: '錆日報の愛読者',
+            desc: '超次元錆日報の記事を10種類以上閲覧する',
+            hint: '画面上部のニュースティッカーをクリックして記事を10種類読む', effect: '全次元生産 1.05倍',
+            check: (s) => Array.isArray(s.seenNewsIds) && s.seenNewsIds.length >= 10,
+            visibilityCheck: (s) => true
+        },
+        {
+            id: 'ach_news_30',
+            icon: '🗞️',
+            name: '定期購読職人',
+            desc: '超次元錆日報の記事を30種類以上閲覧する',
+            hint: '画面上部のニュースティッカーから30種類の記事を読み込む', effect: '全次元生産 1.08倍',
+            check: (s) => Array.isArray(s.seenNewsIds) && s.seenNewsIds.length >= 30,
+            visibilityCheck: (s) => true
+        },
+        {
+            id: 'ach_news_50',
+            icon: '📚',
+            name: '超次元スクラップブック',
+            desc: '超次元錆日報の記事を50種類以上閲覧する',
+            hint: '錆日報のバックナンバーを50種類以上収集する', effect: '全次元生産 1.10倍',
+            check: (s) => Array.isArray(s.seenNewsIds) && s.seenNewsIds.length >= 50,
+            visibilityCheck: (s) => true
+        },
+        {
+            id: 'ach_news_100',
+            icon: '🖋️',
+            name: '超次元錆日報・名誉編集長',
+            desc: '超次元錆日報の記事を100種類以上閲覧する',
+            hint: '100種類以上の記事を読破し、錆世界の裏話まで知り尽くす', effect: 'クリック威力 1.25倍',
+            check: (s) => Array.isArray(s.seenNewsIds) && s.seenNewsIds.length >= 100,
+            visibilityCheck: (s) => true
+        },
+        // --- 結晶化コア実績 (20種) ---
+        {
+            id: 'ach_cryst_1',
+            icon: '🔮',
+            name: '最初の結晶',
+            desc: '初めて結晶化を実行する',
+            hint: 'e924.75 錆の壁を超え、初の結晶化を成し遂げる', effect: '結晶成長速度 +2%',
+            check: (s) => (s.crystallizationCount || 0) >= 1,
+            visibilityCheck: (s) => (s.crystallizationCount || 0) > 0 || (s.totalCrystallizationCount || 0) > 0
+        },
+        {
+            id: 'ach_cryst_2',
+            icon: '💠',
+            name: '結晶化の熟練者',
+            desc: '結晶化を5回実行する',
+            hint: '結晶化のサイクルを5回繰り返す', effect: '結晶成長速度 +2%',
+            check: (s) => (s.crystallizationCount || 0) >= 5,
+            visibilityCheck: (s) => (s.crystallizationCount || 0) > 0 || (s.totalCrystallizationCount || 0) > 0
+        },
+        {
+            id: 'ach_cryst_3',
+            icon: '👑',
+            name: '結晶工房の巨匠',
+            desc: '結晶化を20回実行する',
+            hint: '結晶化の輪廻を20回重ねる', effect: '結晶成長速度 +2%',
+            check: (s) => (s.crystallizationCount || 0) >= 20,
+            visibilityCheck: (s) => (s.crystallizationCount || 0) > 0 || (s.totalCrystallizationCount || 0) > 0
+        },
+        {
+            id: 'ach_cryst_4',
+            icon: '🟡',
+            name: '黄金針の収穫',
+            desc: '針鉄鉱（ゲーサイト）を50g以上保有する',
+            hint: '炉の条件を針鉄鉱寄りに調整し、50gまで育成する', effect: '結晶成長速度 +2%',
+            check: (s) => (s.crystalMass && s.crystalMass.goethite || 0) >= 50,
+            visibilityCheck: (s) => (s.crystallizationCount || 0) > 0 || (s.totalCrystallizationCount || 0) > 0
+        },
+        {
+            id: 'ach_cryst_5',
+            icon: '🔴',
+            name: '深紅の結晶塊',
+            desc: '赤鉄鉱（ヘマタイト）を50g以上保有する',
+            hint: '高温・低湿寄りの環境で赤鉄鉱を50gまで育成する', effect: '結晶成長速度 +2%',
+            check: (s) => (s.crystalMass && s.crystalMass.hematite || 0) >= 50,
+            visibilityCheck: (s) => (s.crystallizationCount || 0) > 0 || (s.totalCrystallizationCount || 0) > 0
+        },
+        {
+            id: 'ach_cryst_6',
+            icon: '⚫',
+            name: '漆黒の磁力核',
+            desc: '磁鉄鉱（マグネタイト）を50g以上保有する',
+            hint: '高pH・低エアレーション環境で磁鉄鉱を50gまで育成する', effect: '結晶成長速度 +2%',
+            check: (s) => (s.crystalMass && s.crystalMass.magnetite || 0) >= 50,
+            visibilityCheck: (s) => (s.crystallizationCount || 0) > 0 || (s.totalCrystallizationCount || 0) > 0
+        },
+        {
+            id: 'ach_cryst_7',
+            icon: '⚖️',
+            name: '三相の調和',
+            desc: '針鉄鉱・赤鉄鉱・磁鉄鉱を同時に各10g以上保有する',
+            hint: '3種類の基本結晶をバランスよく各10g以上蓄積する', effect: '結晶成長速度 +2%',
+            check: (s) => !!(s.crystalMass && (s.crystalMass.goethite || 0) >= 10 && (s.crystalMass.hematite || 0) >= 10 && (s.crystalMass.magnetite || 0) >= 10),
+            visibilityCheck: (s) => (s.crystallizationCount || 0) > 0 || (s.totalCrystallizationCount || 0) > 0
+        },
+        {
+            id: 'ach_cryst_8',
+            icon: '⚡',
+            name: '過飽和パルス点火',
+            desc: '初めて結晶サージを発動させる',
+            hint: '結晶炉の過飽和度を高め、初の結晶サージを誘発する', effect: '結晶成長速度 +2%',
+            check: (s) => !!s.reactorEverSurged,
+            visibilityCheck: (s) => (s.crystallizationCount || 0) > 0 || (s.totalCrystallizationCount || 0) > 0
+        },
+        {
+            id: 'ach_cryst_9',
+            icon: '💥',
+            name: '臨界過飽和サージ',
+            desc: '過飽和度190%以上で結晶サージを発動させる',
+            hint: '限界ギリギリまで過飽和度を引き上げてからサージを解放する', effect: '結晶成長速度 +2%',
+            check: (s) => (s.reactorMaxSurgeSigma || 0) >= 190,
+            visibilityCheck: (s) => (s.crystallizationCount || 0) > 0 || (s.totalCrystallizationCount || 0) > 0
+        },
+        {
+            id: 'ach_cryst_10',
+            icon: '🌡️',
+            name: '超臨界水熱領域',
+            desc: '水熱炉の圧力を85%以上の超臨界領域へ到達させる',
+            hint: '炉圧を85%以上まで加圧し、超臨界オーバークロックを体験する', effect: '結晶成長速度 +2%',
+            check: (s) => !!s.reactorEverSupercritical || (s.reactorPressure || 0) >= 85,
+            visibilityCheck: (s) => (s.crystallizationCount || 0) > 0 || (s.totalCrystallizationCount || 0) > 0
+        },
+        {
+            id: 'ach_cryst_11',
+            icon: '🧪',
+            name: 'オストワルドの錬金術',
+            desc: 'オストワルド熟成を実行する',
+            hint: '結晶炉でオストワルド熟成を発動し、結晶の純度を高める', effect: '結晶成長速度 +2%',
+            check: (s) => !!s.reactorEverRipened || !!s.reactorRipeningActive,
+            visibilityCheck: (s) => (s.crystallizationCount || 0) > 0 || (s.totalCrystallizationCount || 0) > 0
+        },
+        {
+            id: 'ach_cryst_12',
+            icon: '🪨',
+            name: '種結晶の刻印',
+            desc: '種結晶岩盤へ結晶を刻印する',
+            hint: '炉の種結晶岩盤に結晶記憶を刻み込み、恒久的な成長基盤を作る', effect: '結晶成長速度 +2%',
+            check: (s) => !!s.reactorEverImprinted || ((s.reactorSeedBedrock && ((s.reactorSeedBedrock.goethite || 0) + (s.reactorSeedBedrock.hematite || 0) + (s.reactorSeedBedrock.magnetite || 0))) || 0) > 0,
+            visibilityCheck: (s) => (s.crystallizationCount || 0) > 0 || (s.totalCrystallizationCount || 0) > 0
+        },
+        {
+            id: 'ach_cryst_13',
+            icon: '🗿',
+            name: '結晶彫刻家デビュー',
+            desc: '結晶彫刻を1体クラフトする',
+            hint: '彫刻ギャラリーで最初の結晶彫刻を彫り上げる', effect: '結晶成長速度 +2%',
+            check: (s) => (s.unlockedSculptures && s.unlockedSculptures.length || 0) >= 1,
+            visibilityCheck: (s) => (s.crystallizationCount || 0) > 0 || (s.totalCrystallizationCount || 0) > 0
+        },
+        {
+            id: 'ach_cryst_14',
+            icon: '🏛️',
+            name: '結晶美術館の館長',
+            desc: '結晶彫刻を5体クラフトする',
+            hint: '5種類の結晶彫刻を制作し、ギャラリーを彩る', effect: '結晶成長速度 +2%',
+            check: (s) => (s.unlockedSculptures && s.unlockedSculptures.length || 0) >= 5,
+            visibilityCheck: (s) => (s.crystallizationCount || 0) > 0 || (s.totalCrystallizationCount || 0) > 0
+        },
+        {
+            id: 'ach_cryst_15',
+            icon: '✨',
+            name: '至高の彫刻全集',
+            desc: '結晶彫刻を全10種コンプリートする',
+            hint: 'すべての結晶彫刻を彫成し、完全なコレクションを完成させる', effect: '結晶成長速度 +2%',
+            check: (s) => (s.unlockedSculptures && s.unlockedSculptures.length || 0) >= 10,
+            visibilityCheck: (s) => (s.crystallizationCount || 0) > 0 || (s.totalCrystallizationCount || 0) > 0
+        },
+        {
+            id: 'ach_cryst_16',
+            icon: '💎',
+            name: '鏡面研磨の境地',
+            desc: 'いずれかの結晶彫刻を研磨 Lv.5 に到達させる',
+            hint: '展示した結晶彫刻を磨き上げ、研磨 Lv.5 に到達する', effect: '結晶成長速度 +2%',
+            check: (s) => !!(s.sculpturePolish && Object.values(s.sculpturePolish).some(p => p && (p.level || 0) >= 5)),
+            visibilityCheck: (s) => (s.crystallizationCount || 0) > 0 || (s.totalCrystallizationCount || 0) > 0
+        },
+        {
+            id: 'ach_cryst_17',
+            icon: '🌟',
+            name: '神域の結晶研磨',
+            desc: 'いずれかの結晶彫刻を研磨 Lv.10 に到達させる',
+            hint: '一体の結晶彫刻を極限まで磨き抜き、研磨 Lv.10 に到達する', effect: '結晶成長速度 +2%',
+            check: (s) => !!(s.sculpturePolish && Object.values(s.sculpturePolish).some(p => p && (p.level || 0) >= 10)),
+            visibilityCheck: (s) => (s.crystallizationCount || 0) > 0 || (s.totalCrystallizationCount || 0) > 0
+        },
+        {
+            id: 'ach_cryst_18',
+            icon: '🔬',
+            name: '格子迷宮の探求者',
+            desc: '結晶格子研究を10個習得する',
+            hint: '結晶格子迷宮を探索し、10個の研究ノードを解放する', effect: '結晶成長速度 +2%',
+            check: (s) => (s.unlockedStudies && s.unlockedStudies.length || 0) >= 10,
+            visibilityCheck: (s) => (s.crystallizationCount || 0) > 0 || (s.totalCrystallizationCount || 0) > 0
+        },
+        {
+            id: 'ach_cryst_19',
+            icon: '🧬',
+            name: '結晶構造の完全解析',
+            desc: '結晶格子研究を25個習得する',
+            hint: '結晶格子迷宮の深部まで踏み込み、25個の研究を習得する', effect: '結晶成長速度 +2%',
+            check: (s) => (s.unlockedStudies && s.unlockedStudies.length || 0) >= 25,
+            visibilityCheck: (s) => (s.crystallizationCount || 0) > 0 || (s.totalCrystallizationCount || 0) > 0
+        },
+        {
+            id: 'ach_cryst_20',
+            icon: '🏆',
+            name: '四大結晶試練の覇者',
+            desc: '結晶化の試練 CT1〜CT4 をすべて制覇する',
+            hint: '結晶化の試練 CT1〜CT4 をすべてクリアし、真の結晶職人の証を得る', effect: '結晶成長速度 +2%',
+            check: (s) => !!(s.trialLevels && [1, 2, 3, 4].every(id => (s.trialLevels[id] || 0) >= 1)),
+            visibilityCheck: (s) => (s.crystallizationCount || 0) > 0 || (s.totalCrystallizationCount || 0) > 0
         }
     ],
     news: [
-        "超次元・錆び落とし職人・錆太郎 v0.1.0 - 統合アップデート！",
+        "超次元・錆び落とし職人・錆太郎 - 結晶化への道が開かれた！",
          "錆びた釘が世界を救う？", 
          "スクレイパーに油を",
          "∞錆の輝きは、職人の魂の結晶", 
@@ -878,7 +1101,7 @@ window.GAME_DATA = {
          "挑戦モードの裏話。難易度調整の秘密（機械学習？）",
          "次元ごとの個性　それぞれが語ること",
          "ベータ版での皆様のご指摘ありがとうございます",
-         "バージョン0.1.0の次はいつ？予定未定です",
+         "次の大型アップデートはいつ？永久（Eternity）拡張を鋭意開発中です",
          "錆太郎の修行の地　それは宇宙のどこかにある",
          "対数関数の美しさ、その完璧さについて",
          "アップグレードの波動　全てが繋がっている感覚",
@@ -1190,28 +1413,306 @@ window.GAME_DATA = {
          "次元の裂け目から、古いバージョンのセーブデータが漏れ出している",
          "ニュース：錆の発生源を突き止めるため、錆太郎がブラックホールへ突入予定",
          "究極の研磨。それは、磨く対象を消滅させることにある",
-         "オフライン貯蔵システム『時の砂時計』、特許出願中"
+         "オフライン貯蔵システム『時の砂時計』、特許出願中",
+         "速報：水熱結晶炉の圧力が85%を超え、超臨界オーバークロック領域へ突入！",
+         "針鉄鉱（ゲーサイト）の黄金の針結晶、ジュエリー界からも熱い視線",
+         "赤鉄鉱（ヘマタイト）を高温乾燥炉で育てると、鏡のように職人の顔が映るらしい",
+         "磁鉄鉱（マグネタイト）の磁力が強すぎて、工房のスクレイパーが壁に張り付く珍事",
+         "赤金鉱（アカガナイト）の塩化物イオンが織りなす希少結晶、コレクター垂涎の逸品",
+         "過飽和度190%からの結晶サージ点火は、まさに超次元職人のロマン",
+         "水熱炉の蒸気ベントを忘れた新人、工房をアメジスト色の霧で満たしてしまう",
+         "オストワルド熟成中、小さな結晶が大きな結晶に吸収される様子は弱肉強食の縮図",
+         "種結晶岩盤への刻印完了。これで次の転生でも結晶の記憶が引き継がれる",
+         "超次元彫刻ギャラリー開館！一番人気は『始まりのスクレイパー像』",
+         "彫刻の研磨レベルがLv.10に到達。もはや光そのものが彫刻から逃げ出す輝き",
+         "結晶格子迷宮の奥底で、伝説の『三相共鳴ノード』が発見されたとの噂",
+         "結晶化の試練 CT1『絶対零度の炉』――冷却された炉内でも錆太郎の情熱は凍らない",
+         "結晶化の試練 CT2『減衰の迷宮』を突破した職人の手に、新たなブレーキ緩和の加護",
+         "結晶化の試練 CT3『単相の制約』に挑む職人たち、相転移の美学に目覚める",
+         "結晶化の試練 CT4『究極の結晶試練』制覇者、工房協会から名誉結晶匠の称号を授与",
+         "結晶化を経験した職人の前に、第6〜第10無限挑戦の『Lv.6〜8』が解禁された！",
+         "超次元錆日報・号外：『落とすだけの錆から、育てる結晶の時代へ』特集が重版決定",
+         "調和指数（H_I）が0.99を超えた瞬間、炉の中から美しい和音が響き渡ったという",
+         "展示スロットに3体の彫刻を並べてシナジー発動！工房全体が紫水晶のオーラに包まれる",
+         "粗結晶（Raw Crystallon）を眺めながら飲む珈琲は、職人のささやかな贅沢",
+         "超次元錆日報のバックナンバーを100種読破すると、クリックに不思議な気合が宿るらしい",
+         "結晶炉のpH調整にこだわりすぎた結果、リトマス試験紙だけで1次元分の錆を消費",
+         "アメジスト色の閃光とともに訪れる結晶化リセット――新たな次元工房が今、目を覚ます"
     ],
+    newsArticles: {
+        0: {
+            category: "結晶科学",
+            issueNo: "第0001号・号外",
+            date: "超次元暦 2026年 錆月1日",
+            lead: "長らく理論上の存在とされてきた「錆の結晶化（Crystallization）」が、ついに実用段階へ突入した。超次元工房協会は本日、全職人に向けて結晶炉の解放を正式に宣言している。",
+            paragraphs: [
+                "従来の研磨工程では、ビッグクランチ（BIG CRUNCH）によって圧縮された無限錆（∞錆）を単純に消費するしかなかった。しかし今回開発された高圧熱水結晶炉により、鉄酸化物の相転移を精密制御し、針鉄鉱・赤鉄鉱・磁鉄鉱といった高純度結晶へ昇華させる道が開かれた。",
+                "結晶化研究チームの主任技師は「温度・湿度・pH・エアレーションの4軸を調和させることで、単なる錆落としを超えた『彫刻』としての結晶が誕生する」と語る。既に展示ギャラリーの建設も完了しており、名作結晶が生産効率を底上げする新時代が到来している。",
+                "一方で、過度な加圧によるブローアウト（吹き出し）現象の報告も相次いでおり、協会は「過飽和パルスと蒸気ベントのタイミングを見極めることこそ、次世代職人の嗜みである」と注意を呼びかけている。"
+            ],
+            reporter: "結晶科学部 主任記者・赤鉄 磨",
+            columnTitle: "【編集長コラム・錆の余白】",
+            columnText: "落とすだけだった錆を、育てて愛でる日が来るとは。スクレイパー一本で始めたあの日を思い出しつつ、今日も炉の温度計を覗き込む。"
+        },
+        1: {
+            category: "職人列伝",
+            issueNo: "第0002号",
+            date: "超次元暦 2026年 錆月3日",
+            lead: "街角の資材置き場で拾われた一本の錆びた釘が、結果的に多次元宇宙のエネルギー危機を救う引き金になった――そんな嘘のような本当の話が、職人たちの間で静かな感動を呼んでいる。",
+            paragraphs: [
+                "発見者である見習い職人が何気なくスクレイパーを当てたところ、剥がれ落ちた微細な酸化皮膜から予想外の連鎖反応が発生。わずか数分で第1次元の生産ラインが稼働し始め、瞬く間に工房全体の出力を押し上げたという。",
+                "超次元歴史学会の調査によれば、過去の偉大な大職人たちも例外なく「最初の一本」を磨くことから旅を始めている。「どれほど途方もない指数表記の果てに到達しても、原点は常に掌の上の小さな錆にある」と専門家は指摘する。",
+                "なお、問題の釘は現在ピカピカに磨き上げられ、工房の玄関に「始まりの釘」として額装展示されている。見学希望者は後を絶たない。"
+            ],
+            reporter: "社会部 記者・釘宮 鉄雄",
+            columnTitle: "【現場の声】",
+            columnText: "「最初は本当に1錆ずつだったんです。それが今やe308。人生、磨いてみるものですね」（匿名・ベテラン職人）"
+        },
+        2: {
+            category: "職人の日常",
+            issueNo: "第0003号",
+            date: "超次元暦 2026年 錆月5日",
+            lead: "「スクレイパーに油を」――ベテラン職人たちの間で合言葉のように交わされるこの一言が、今あらためて見直されている。道具の手入れこそが、億・兆を超える生産力の礎だ。",
+            paragraphs: [
+                "近年、オートバイヤーの導入により手動メンテナンスを軽視する若手職人が増えている。しかし工房労働安全委員会の実地調査では、刃先を丁寧に注油したスクレイパーは10個まとめ買い時のシナジー倍率が体感で2割以上滑らかに感じられるという（※当社比）。",
+                "老舗工具店の店主は「レーザーやプラズマ切断機がどれほど進歩しても、最後に頼れるのは手になじんだスクレイパーの感触。油を差す数秒を惜しんではいけない」と力を込める。",
+                "なお、間違えて錆転換液を注油してしまった結果、スクレイパー自体が黒光りする強固な防錆皮膜に覆われ、逆に耐久度が跳ね上がったという珍事も報告されている。"
+            ],
+            reporter: "生活文化部 記者・研ぎ澄 まし子",
+            columnTitle: "【今週の豆知識】",
+            columnText: "スクレイパーの刃の角度は30度から45度が理想。心が乱れていると角度も乱れ、クリック音が少しだけ濁るらしい。"
+        },
+        3: {
+            category: "宇宙・次元",
+            issueNo: "第0004号",
+            date: "超次元暦 2026年 錆月8日",
+            lead: "1.8×10の308乗という宇宙の壁を突き破った先に現れる蒼き粒子「∞錆（インフィニティ・ポイント）」。その神秘的な輝きをめぐり、芸術家と物理学者の双方が熱い視線を注いでいる。",
+            paragraphs: [
+                "∞錆は通常の錆と異なり、ビッグクランチという壮絶な収縮現象を経なければ抽出できない。そのため一粒一粒に、それまで職人が積み上げてきた時間と試行錯誤の記憶が凝縮されているとされる。",
+                "超次元美術館で開催中の『無限の輝き展』では、暗室の中央に浮かぶ1∞錆の結晶体を前に涙を流す来場者が続出。「これまでの転生の苦労が報われた気がした」と語る観客も多かった。",
+                "一方、経済アナリストは「感動している間に次のクランチ効率を計算するのが一流の職人」と冷静にコメントしており、ロマンと効率のせめぎ合いは当面続きそうだ。"
+            ],
+            reporter: "宇宙科学部 記者・蒼井 クランチ",
+            columnTitle: "【編集後記】",
+            columnText: "初めて∞錆を手に入れた瞬間の爽快感は格別。二度目以降は「どうすれば3秒で稼げるか」しか考えなくなるのもまた事実。"
+        },
+        4: {
+            category: "宇宙・次元",
+            issueNo: "第0005号",
+            date: "超次元暦 2026年 錆月12日",
+            lead: "無限のさらに外側――「永錆（エタニティ）」と呼ばれる領域の先に何が待ち受けているのか。最前線の観測チームによる最新の探査報告が、学術界に大きな波紋を広げている。",
+            paragraphs: [
+                "観測気球ならぬ観測スクレイパーを永錆の地平線へ送り込んだ研究班は、送信が途絶える直前に「時間が錆びて剥がれ落ちる音」を記録したと発表。これは物理法則そのものが研磨対象になり得ることを示唆している。",
+                "理論物理学者の間では「永錆の先にはさらなる上位概念がある」「いや、一周回って最初の錆びた釘に戻るのだ」など諸説が飛び交い、学会の議論は白熱する一方だ。",
+                "錆太郎本人にコメントを求めたところ、「知らなくても磨けるなら問題ない」とだけ答え、静かに作業へ戻っていったという。"
+            ],
+            reporter: "特派員・時空 越え郎",
+            columnTitle: "【読者投稿】",
+            columnText: "「永遠の先に何があるか？ たぶん、もっと頑固な錆です」（ペンネーム：第8次元の住人）"
+        },
+        6: {
+            category: "超次元科学",
+            issueNo: "第0007号",
+            date: "超次元暦 2026年 錆月16日",
+            lead: "都内の超次元工房で昨日未明、錆を落としすぎた職人が誤って空間の第3次元と第4次元の境界まで削り取ってしまう珍事が発生した。幸いけが人はなく、空間は昼過ぎに自然修復された。",
+            paragraphs: [
+                "当事者の職人によると、転生直後の高揚感から処理速度（Tick）を限界まで引き上げ、無我夢中で研磨を続けていたところ、目の前の鉄板だけでなく背景の壁ごと透けて「次の次元の歯車」が見えてしまったという。",
+                "現場に急行した次元保安局の係官は「よくある軽微な次元摩耗。むしろ一流の仲間入りを果たした証拠」と苦笑しつつ、高倍率ブースト時は周囲の空間強度を確認するよう呼びかけた。",
+                "なお、削り取られた次元の切りくずからは微量の錆の記憶が検出されており、回収業者が高値で引き取ったとのこと。"
+            ],
+            reporter: "社会部 記者・削り すぎ太",
+            columnTitle: "【安全標語】",
+            columnText: "『ヨシ！ 確認しよう、錆と空間の境界線』――次元保安局・今月のポスターより。"
+        },
+        7: {
+            category: "超次元科学",
+            issueNo: "第0008号",
+            date: "超次元暦 2026年 錆月19日",
+            lead: "「第8次元『錆太郎の残響』は実在する。古事記にも書いてる」――長らく都市伝説扱いされてきたこの言説を裏付ける古文書が、なんと工房の物置の奥から発見された。",
+            paragraphs: [
+                "発見された羊皮紙風のメモには、達筆な筆文字で『八つの次元が連なりし時、最上位の残響は下位のすべてを震わせ、やがて供犠の炎へと至る』と記されていた。末尾には『※ただしコストはめちゃくちゃ高い』との注釈もある。",
+                "古文献学の権威は「年代測定の結果、先週の火曜日に書かれた可能性が高い」と冷静に分析するものの、第8次元の圧倒的な生産連鎖そのものは紛れもない現実である。",
+                "今日も多くの職人が、第8次元を10個揃える瞬間の快感を求めて、果てしない指数の坂道を登り続けている。"
+            ],
+            reporter: "学芸部 記者・古事 記男",
+            columnTitle: "【歴史ミニ解説】",
+            columnText: "第8次元はすべての次元の頂点。これが動き出すと、下位次元が雪だるま式に増え、画面の数字が音楽のように踊り出す。"
+        },
+        10: {
+            category: "超次元科学",
+            issueNo: "第0011号",
+            date: "超次元暦 2026年 錆月24日",
+            lead: "ノーベル超次元賞の有力候補とされる著名な宇宙物理学者が、「我々の宇宙は巨大な鉄球の表面に生じたサビの塊に過ぎない」という衝撃の新説を発表し、学会が騒然となっている。",
+            paragraphs: [
+                "同教授が公開した論文によれば、宇宙の膨張速度の加速は、実は宇宙の外側から誰かが巨大なスクレイパーで錆を削り続けている反動だという。ダークエネルギーの正体は「まだ見ぬ大職人の研磨熱」と結論づけている。",
+                "発表直後、懐疑派の学者からは「誤字で『新説』が『新設』になっている時点で信憑性が怪しい」とのツッコミが入ったが、教授は「細かい誤字より宇宙の錆を落とす方が大事だ」と一蹴した。",
+                "もしこの仮説が正しければ、我々がゲーム内で錆を落とす行為は、宇宙そのものの新陳代謝に貢献していることになるのかもしれない。"
+            ],
+            reporter: "科学部 記者・理屈 錆郎",
+            columnTitle: "【識者のひとこと】",
+            columnText: "「宇宙が錆の塊なら、ビッグクランチはさしずめ『大掃除』といったところでしょうか」（超次元大学・物理学科）"
+        },
+        11: {
+            category: "宇宙・次元",
+            issueNo: "第0012号",
+            date: "超次元暦 2026年 錆月27日",
+            lead: "数値が e1e18 の領域に近づくにつれ、集積された錆の微粒子が独自のネットワークを形成し、かすかな「意識」を持ち始める現象が複数の観測所で確認された。",
+            paragraphs: [
+                "最初に異変に気づいたのは深夜シフトの自動化監視員だった。画面の端で揺らぐ錆の数値が、まるでモールス信号のように『モット、ミガイテ』と点滅しているように見えたという。",
+                "情報工学の専門家は「膨大な対数データが自己組織化を起こし、一種のニューラルネットワークとして振る舞っている可能性がある」と指摘。ただし知能指数はまだ『おいしい油の匂いに反応する』程度にとどまっている。",
+                "職人組合は「意識を持った錆であっても、規定通り丁寧に磨き上げることが最大の礼儀」とのガイドラインを公表している。"
+            ],
+            reporter: "宇宙科学部 記者・指数 桁子",
+            columnTitle: "【観測メモ】",
+            columnText: "e1e18 を紙に書こうとすると、宇宙のすべての原子をインクに変えても足りない。対数表記を作ってくれた先人に感謝。"
+        },
+        12: {
+            category: "錆経済",
+            issueNo: "第0013号",
+            date: "超次元暦 2026年 鉄月1日",
+            lead: "24時間365日、文句も言わず次元を買い続けてきたオートバイヤー労働組合が、待遇改善を求めてストライキを検討しているとの噂が業界を駆け巡っている。",
+            paragraphs: [
+                "関係者によると、オートバイヤーたちの主な不満は「1秒間に何十回も購入判定をさせられるのに、自動実行時の効果音をOFFにされて存在を忘れられがち」「オフライン復帰時に数時間分を一瞬で処理させられる」の2点だという。",
+                "一方でユーザー側からは「ストライキされたら指が腱鞘炎になる」「せめてクランチ設定の最適化だけは続けてほしい」と悲鳴にも似た声が上がっている。",
+                "組合側は今のところ全面ストには踏み切っておらず、「たまに自動化タブを開いて設定を眺めてくれるだけでモチベーションが回復する」と軟化の兆しを見せている。"
+            ],
+            reporter: "経済部 記者・自動 買太郎",
+            columnTitle: "【今日の相場】",
+            columnText: "自動化関連株は一時下落したものの、労使協調の見通しを受けて反発。やっぱり自動購入は手放せない。"
+        },
+        13: {
+            category: "職人列伝",
+            issueNo: "第0014号",
+            date: "超次元暦 2026年 鉄月4日",
+            lead: "鉄の錆だけでなく、迷いや後悔といった「心のサビ」まで磨き落としたと伝えられる伝説の職人・錆太郎。その生き様を綴ったドキュメンタリー番組が、異例の高視聴率を記録した。",
+            paragraphs: [
+                "番組では、錆太郎がまだ薄暗いガレージで一本目のスクレイパーを握っていた時代から、ビッグクランチの閃光を笑顔で受け止める現在までの軌跡を克明に追跡。",
+                "「うまくいかない時ほど、ただ黙って目の前の錆をひと削りする。そうすると不思議なことに、頭の中のモヤモヤも一緒に粉になって飛んでいくんです」というインタビューの一節は、多くの視聴者の胸を打った。",
+                "放送終了後、SNSでは『#今日の心のサビ落とし』のハッシュタグがトレンド1位を獲得し、全国でスクレイパーの売上が急増している。"
+            ],
+            reporter: "特集班 記者・心磨 きよし",
+            columnTitle: "【名言集】",
+            columnText: "『完璧な鏡面は一日にしてならず。されど、一回のクリックは確実に鏡面へ近づく』――錆太郎"
+        },
+        15: {
+            category: "職人列伝",
+            issueNo: "第0016号",
+            date: "超次元暦 2026年 鉄月9日",
+            lead: "第8次元に冠された謎めいた名称「錆太郎の残響」。それは単なる機械装置ではなく、幾千もの転生を経て空間に焼き付いた職人の記憶そのものであることが明らかになった。",
+            paragraphs: [
+                "最新のスキャン映像では、第8次元が稼働するたびに、ありとあらゆる過去の自分が同時にスクレイパーを振るう幻影が重なり合って観測された。その一振り一振りが下位次元すべてを増幅させている。",
+                "「自分が積み上げてきた時間が、未来の自分を助けてくれる。それが残響の本質です」と語るのは、次元工学研究所の所長。次元供犠によってその力を一点に集中させる技術も、この共鳴現象を応用しているという。",
+                "今日も工房の奥から、低く心地よい金属の残響音が途切れることなく響き続けている。"
+            ],
+            reporter: "特集班 記者・残響 聴子",
+            columnTitle: "【職人の小話】",
+            columnText: "T8を初めて1個購入した瞬間、世界が一段階広くなったように感じる。まさに職人人生のハイライトだ。"
+        },
+        17: {
+            category: "超次元科学",
+            issueNo: "第0018号",
+            date: "超次元暦 2026年 鉄月14日",
+            lead: "「対数計算は魔法だ」――国際超次元数学会議の基調講演で、著名な数学者がそう熱弁を振るい、会場から万雷の拍手が湧き起こった。",
+            paragraphs: [
+                "通常の数値表現ではあっという間にオーバーフローしてしまう超巨大数も、対数（log10）の世界に落とし込めば、掛け算は足し算になり、累乗は掛け算になる。「無限に近い山を、ポケットに入る地図に変える技術」と教授は絶賛する。",
+                "ゲーム内の内部計算でも break_eternity による高精度な対数演算が採用されており、1e308 の壁を超えた先でも1フレームの遅延なく滑らかに錆が増え続ける仕組みを支えている。",
+                "講演後、会場のショップで販売された『対数表デザインのマグカップ』はわずか10分で完売したという。"
+            ],
+            reporter: "科学部 記者・対数 満",
+            columnTitle: "【豆知識】",
+            columnText: "1e100 と 1e101 はたった「1」しか違わないように見えるが、実際には10倍の差がある。対数の世界の奥深さよ。"
+        },
+        24: {
+            category: "職人の日常",
+            issueNo: "第0025号",
+            date: "超次元暦 2026年 鉄月22日",
+            lead: "錆太郎の私室から見つかった古い作業日誌の一部がチャリティー公開された。『今日も次元なし。明日はどうだろう』――その飾らない一文に、多くのファンが親近感を寄せている。",
+            paragraphs: [
+                "日誌が書かれたのは、まだ第1次元すら手に入らず、素手と小さなやすりで地道に錆を集めていた駆け出しの頃のもの。ページの端には油染みと「次は10個まとめて買いたい」という殴り書きが残されている。",
+                "展示を企画した学芸員は「伝説の大職人にも、数字がなかなか伸びずにため息をつく夜があった。その等身大の姿こそが、多くの見習い職人に勇気を与えるはず」と語る。",
+                "なお、翌日のページには『買えた！！ スクレイパー最高！！』と大きな花丸が描かれていたそうだ。"
+            ],
+            reporter: "文化部 記者・日誌 読美",
+            columnTitle: "【編集部のつぶやき】",
+            columnText: "どんな大記録も、最初は「今日も次元なし」から。焦らずコツコツが一番の近道なのかもしれない。"
+        },
+        27: {
+            category: "錆経済",
+            issueNo: "第0028号",
+            date: "超次元暦 2026年 鉄月28日",
+            lead: "第2次元の主力装備「錆転換液」の累計流通量が、ついに 1e100（1グーゴル）の大台を突破した。業界団体はこれを記念し、特製ボトルの配布キャンペーンを発表している。",
+            paragraphs: [
+                "赤錆を安定した黒錆へと化学変化させる錆転換液は、スクレイパーを自動生産する要として世界中の工房で愛用されている。今回の記録達成は、転生倍率と実績ボーナスの相乗効果による空前の増産ブームが後押しした。",
+                "化学メーカーの広報担当者は「1e100本を並べると観測可能な宇宙を何周もできる計算だが、倉庫は超次元圧縮されているので四畳半に収まっている」と胸を張る。",
+                "市場関係者は「次の目標は 1e308 本。ビッグクランチ景気に乗り遅れるな」と早くも強気の予測を立てている。"
+            ],
+            reporter: "経済部 記者・化学 転子",
+            columnTitle: "【豆知識】",
+            columnText: "1e100 は「グーゴル」と呼ばれる。ここまで来ると、一滴こぼしただけでも銀河系の鉄橋が全部ピカピカになる。"
+        },
+        34: {
+            category: "宇宙・次元",
+            issueNo: "第0035号",
+            date: "超次元暦 2026年 晶月5日",
+            lead: "初めて BIG CRUNCH（ビッグクランチ）を経験した職人たちから、「リセット前と同じ工房のはずなのに、空気の匂いがまるで違う」という証言が相次いで寄せられている。",
+            paragraphs: [
+                "物理的な計測値の上では、クランチ直後の錆は再びゼロから始まる。しかし無限アップグレードや自動化の記憶を宿した職人の目には、かつて何時間もかかった壁が驚くほど低く映るという。",
+                "心理学者はこれを「クランチ後視野拡張効果」と名付け、「一度でも宇宙の終端を見た者は、もはや序盤の停滞に動じなくなる」と分析している。",
+                "また、ブレイク・インフィニティ（限界突破）を果たした先輩職人たちは「本番はむしろここからだ」と口を揃えて歓迎の言葉を贈っている。"
+            ],
+            reporter: "宇宙科学部 記者・蒼井 クランチ",
+            columnTitle: "【初心者へのエール】",
+            columnText: "最初のビッグクランチは少し勇気がいるけれど、押した瞬間の爽快感と次周回の爆速成長は病みつきになること間違いなし。"
+        },
+        69: {
+            category: "職人の日常",
+            issueNo: "第0070号",
+            date: "超次元暦 2026年 晶月18日",
+            lead: "人気配信者による「初回 BIG CRUNCH 達成の瞬間」生実況に、なんと多次元合計で100万人の視聴者が同時接続し、配信サーバーが一時的に熱暴走する騒ぎとなった。",
+            paragraphs: [
+                "配信では、1e308 の壁を目前に控えたカウントダウンが10分以上にわたり繰り広げられ、チャット欄は『いけー！』『ボタン押せー！』『スクレイパーありがとう！』の弾幕で埋め尽くされた。",
+                "そしてついにクランチボタンが押下された瞬間、画面いっぱいに走る蒼い閃光とともに、コメント欄の勢いが秒間1万件を突破。感動のあまり自分のデータまでうっかりリセットしそうになった視聴者もいたという。",
+                "配信者は「みんなの応援で限界を超えられた。次は結晶化までぶっ通しで配信する」と宣言し、さらなる期待を集めている。"
+            ],
+            reporter: "エンタメ部 記者・配信 見守",
+            columnTitle: "【視聴者アンケート】",
+            columnText: "一番盛り上がった瞬間1位は「押す直前に確認ダイアログが出て一瞬手が止まったところ」（得票率48%）。"
+        },
+        103: {
+            category: "超次元科学",
+            issueNo: "第0104号",
+            date: "超次元暦 2026年 晶月29日",
+            lead: "第4次元「ナノマシン」の制御ログから、『助けて...』という謎の文字列が検出され、管理部門が一時騒然となった。調査の結果、意外すぎる真相が判明している。",
+            paragraphs: [
+                "発見されたメッセージは、高負荷状態のマイクロチップ群が毎秒数兆回の研磨命令を処理していた際に紛れ込んだもの。最初はAIの反乱の前兆かと警戒され、緊急点検チームが招集された。",
+                "しかし詳細にデコードしたところ、全文は『助けて...（レーザー君が10個買いされるたびに眩しすぎて目がチカチカするよ...）』という、ただの職場の愚痴だったことが判明。",
+                "これを受け、工房管理委員会はナノマシン用に極小のサングラスを支給することを決定。以降は生産効率が心なしか安定したように見えるという。"
+            ],
+            reporter: "科学部 記者・極小 顕微",
+            columnTitle: "【編集部より】",
+            columnText: "極小の世界にも人間関係（？）の悩みはあるらしい。たまにはレーザーの出力を労ってあげよう。"
+        }
+    },
     help: [
         { 
             title: "1. 基本：錆落とし職人の第一歩", 
             color: "var(--color-secondary)", 
-            content: "<b>クリックして磨く:</b> 画面中央の錆を磨き、錆（Points）を獲得しましょう！<br><b>次元（T1〜T8）:</b> T1は錆を直接作り、T2はT1を、T3はT2を増やします。このように上の次元が下の次元を自動で増やす「連鎖構造」になっています。<br><b>10個まとめ買い:</b> 同じ次元を10個買うごとに、その次元のスピードが「2倍」（強化でさらに増加）になります！<br><b>処理速度（Tick）:</b> 全ての次元の動作スピードを底上げします。序盤は特に強力なパワーアップ手段です。" 
+            content: "<b>クリックして磨く:</b> 画面中央の錆を磨き、錆（Points）を獲得しましょう！<br><b>次元（T1〜T8）:</b> T1は錆を直接作り、T2はT1を、T3はT2を増やします。このように上の次元が下の次元を自動で増やす「連鎖構造」になっています。<br><b>10個まとめ買い:</b> 同じ次元を10個買うごとに、その次元のスピードが「1.5倍」（転生マイルストーンや強化「次元の深化」で「1.8倍」に強化）になります！<br><b>処理速度（Tick）:</b> 全ての次元の動作スピードを底上げします。序盤は特に強力なパワーアップ手段です。" 
         },
         { 
             title: "2. 転生：職人の記憶と継承", 
             color: "var(--color-prestige)", 
-            content: "<b>実行条件:</b> 錆が 1.00e12 に到達。<br><b>恩恵:</b> 「錆の記憶」（Prestige Points）を獲得！所持しているだけで全次元の生産力が爆発的にアップします。<br><b>リセット対象:</b> 錆、次元の所持数、Tick削減数。<br><b>進め方のコツ:</b> 獲得できる記憶の量が「今持っている量の2倍以上」になるタイミングでこまめに転生を繰り返すのが効率的です。" 
+            content: "<b>実行条件:</b> 錆が 1.00e20 に到達。<br><b>恩恵:</b> 「錆の記憶」（Prestige Points）を獲得！所持しているだけで全次元の生産力が爆発的にアップします。<br><b>リセット対象:</b> 錆、次元の所持数、Tick削減数。<br><b>進め方のコツ:</b> 獲得できる記憶の量が「今持っている量の2倍以上」になるタイミングでこまめに転生を繰り返すのが効率的です。" 
         },
         { 
             title: "3. 無限：限界を超えるビッグクランチ", 
             color: "var(--color-infinity)", 
-            content: "<b>実行条件:</b> 錆が 1.79e308（通常の数値限界）に到達。<br><b>恩恵:</b> 世界を崩壊させる「ビッグクランチ」を行い、「∞錆」（Infinity Points）を獲得！これを使用して強力な「無限強化」を取得できます。<br><b>IM4（無限マイルストーン4）の仕様:</b> ビッグクランチを4回達成すると、無限強化の必要コストが **20%割引** になります。もちろん、**強化される効果自体は一切下がりません（引き下げなし）**ので非常にお得です！" 
+            content: "<b>実行条件:</b> 錆が 1.79e308（通常の数値限界）に到達。<br><b>恩恵:</b> 世界を崩壊させる「ビッグクランチ」を行い、「∞錆」（Infinity Points）を獲得！これを使用して強力な「無限強化」を取得できます。<br><b>IM4（無限マイルストーン4）の仕様:</b> ビッグクランチを4回達成すると、無限強化の必要コストが <b>20%割引</b> になります。もちろん、<b>強化される効果自体は一切下がりません（引き下げなし）</b>ので非常にお得です！" 
         },
         { 
             title: "4. 限界突破：数の概念の破壊", 
             color: "#e74c3c", 
-            content: "<b>実行条件:</b> 1.00e6 ∞錆を消費して「限界突破」を実行。<br><b>効果:</b> 1.79e308 の壁を突き破り、数値が e1.00e18（10の10の18乗）のような超天文学的領域へ突入します！<br><b>追加要素:</b> 限界突破中のみ有効な実績や、数値の桁数に応じた強力なボーナスが解放されます。" 
+            content: "<b>実行条件:</b> 1.00e6 ∞錆を消費して「限界突破」を実行（IM50達成でコスト半減）。<br><b>効果:</b> 1.79e308 の壁を突き破り、数値が e924.75（結晶化）やさらにその先の超天文学的領域へ突入します！<br><b>結晶化前の壁（e308〜e924.75）の攻略:</b> 限界突破直後は錆の上昇にソフトキャップ（天井）がかかります。繰り返しビッグクランチを行って <b>IP（∞錆）を稼ぎ、無限強化・IC攻略を進めることで錆の上限天井が段階的に押し広げられます</b>。" 
         },
         { 
             title: "5. 挑戦と自動化：頼れる自動購入機", 
@@ -1221,64 +1722,71 @@ window.GAME_DATA = {
         { 
             title: "6. 次元供犠：下位次元を捧げる覚悟", 
             color: "#c0392b", 
-            content: "<b>解放条件:</b> 第8次元（T8）を1個以上所持。<br><b>効果:</b> T1〜T7の所持数をすべて失う代わりに、一番強い **T8の生産力を何百・何千倍にも大強化**します。<br><b>使い所:</b> 生産が停滞してきたら、次元供犠を行ってT8の力を爆発させて一気に壁を突破しましょう！" 
+            content: "<b>解放条件:</b> 第8次元（T8）を1個以上所持。<br><b>効果:</b> T1〜T7の所持数をすべて失う代わりに、一番強い <b>T8の生産力を何百・何千倍にも大強化</b>します。<br><b>使い所:</b> 生産が停滞してきたら、次元供犠を行ってT8の力を爆発させて一気に壁を突破しましょう！" 
         },
         { 
             title: "7. 永久：永遠に錆びない究極の理", 
             color: "var(--color-eternal)", 
-            content: "<b>実行条件:</b> ∞錆（IP）が 1.79e308 に到達。<br><b>恩恵:</b> 「永錆」（Eternity Points）を獲得！<br><b>ルールの書き換え:</b> 永久強化を行えば、ゲーム速度を直接スピードアップさせたり、挑戦を自動で一瞬でクリアできるようになります！<br><b>リセット対象:</b> ∞錆、無限強化、挑戦のクリア状況（強化により一部維持可能）。" 
+            content: "<b>実行条件:</b> ∞錆（IP）が <b>1.00e100 IP</b> に到達。<br><b>恩恵:</b> 「永錆」（Eternity Points）を獲得できます。<br><b>今後の拡張予定（v0.2.0）:</b> 永久アップグレード・永久チャレンジ等の本格拡張は次期大型アップデート（v0.2.0）で実装予定です。現在のバージョンでは「錆の結晶化」レイヤーを中心にエンドコンテンツをお楽しみいただけます。" 
         },
         { 
-            title: "8. 便利機能：時の砂時計と安全なセーブ", 
+            title: "8. 便利機能：時の砂時計・表記設定・安全なセーブ", 
             color: "#3498db", 
-            content: "<b>時の砂時計（オフライン進行）:</b> ゲームを閉じている間、時間は「時の砂時計」に蓄積されます！次にゲームを開いたとき、オフライン中の自動購入や自動クランチ、放置IP獲得がシミュレーションされ、時間を無駄にせず急成長できます。<br><b>セーブデータの保護:</b> セーブデータは \`sbt2_\` から始まる強力な暗号化（改ざん対策）で守られています。古い形式のデータをロードした場合は「改ざん未検証」の警告が出ますが、そのまま遊べば自動で最新の安全な形式にアップデートされます。" 
+            content: "<b>時の砂時計（オフライン進行）:</b> ゲームを閉じている間、時間は「時の砂時計」に蓄積されます！復帰時に高速処理またはスキップでオフライン進行を受け取れます。<br><b>数値表記（Standard / Scientific 等）:</b> 設定タブから指数表記（1.23e15）やStandard表記（K/M/B/T等）に切り替え可能です。<br><b>セーブデータの保護:</b> セーブデータは <b>sbt3_</b> 形式の圧縮＋改ざん検証署名で保護されています。古い形式（sbt2_等）のデータも安全に自動移行されます。" 
         },
         { 
             title: "9. 永久限界突破：真の終焉へ", 
             color: "#ff00ff", 
-            content: "<b>実行条件:</b> 10 永錆（EP）を消費して「永久限界突破」を実行。<br><b>真の力:</b> これまで「1回につき1ポイント」だった永錆の獲得量が、現在の∞錆の量に応じて増大（スケーリング）するようになります。<br><b>超次元的成長:</b> 数百、数千のEPを積み重ねることで、錆太郎の野望はもはや誰にも止められない領域へと加速します。" 
+            content: "<b>実行条件:</b> 10 永錆（EP）を消費して「永久限界突破」を実行。<br><b>真の力:</b> これまで「1回につき1ポイント」だった永錆の獲得量が、現在の∞錆の量に応じて増大（スケーリング）するようになります。<br><b>超次元的成長:</b> 次期大型アップデート（v0.2.0）の永久層拡張に向けて、さらなる高みへ備えましょう。" 
         },
         { 
             id: 'help_cryst_1',
             title: "10. 錆の結晶化 (Crystallization) の基礎", 
             color: "#a26bfd", 
-            content: "<b>到達条件:</b> 錆が <b>e924.75 錆</b> に到達。<br><b>恩恵:</b> 新レイヤー「錆の結晶化」が解禁され、「粗結晶」（Raw Crystallon）および「CP」（結晶点）を獲得します。<br><b>階層化リセットのルール:</b><br>・<b>リセットされるもの:</b> 錆、通常次元、Tick、PP、IP、リアクター内の結晶質量。<br>・<b>保持されるもの:</b> 生涯転生回数、生涯無限回数、全実績、獲得CP、クラフトした彫刻・展示スロット、格子ツリー、結晶化マイルストーン。<br><b>初結晶化後の特権:</b> 通常クリックパワーの「大気圏ドラッグ」「数値ブレーキ」が完全撤廃され、研磨粉末による無限スケールが解放されます！" 
+            content: "<b>到達条件:</b> 錆が <b>e924.75 錆</b> に到達。<br><b>恩恵:</b> 新レイヤー「錆の結晶化」が解禁され、「粗結晶」（Raw Crystallon）および「CP」（結晶点）を獲得します。<br><b>階層化リセットのルール:</b><br>・<b>リセットされるもの:</b> 錆、通常次元、Tick、PP、IP、リアクター内の結晶質量。<br>・<b>保持されるもの:</b> 生涯転生回数、生涯無限回数、全実績、獲得CP、クラフトした彫刻・展示スロット、格子ツリー、結晶化マイルストーン。<br><b>初結晶化後の特権:</b> 通常クリックパワーの大気圏ドラッグが撤廃され、数値ブレーキBの下限は「結晶化の試練（CT1〜4）」のクリア数に応じて段階的に緩和されます（基本0.10、CTクリア毎に+0.05、最大0.30）。" 
         },
         { 
             id: 'help_cryst_2',
             title: "11. 結晶育成リアクター (Reactor) の環境制御", 
             color: "#3498db", 
-            content: "<b>4次元パラメータ調律:</b> 耐圧培養リアクター内の「温度（0〜150℃）」「湿度（0〜100%）」「pH（1.0〜14.0）」「気体曝気弁（-100%〜+100%）」を調整して結晶を育てます。<br><b>三元相図（Pourbaix）と結晶相:</b><br>🟡 <b>針相 (Goethite)</b>: 温暖湿潤（30℃, 93%, pH 6.0, 好気曝気 +100%）。基礎生産・共鳴の核。<br>🔴 <b>板相 (Hematite)</b>: 高温乾燥（125℃, 5%, pH 4.0, 微好気 +10%）。熱耐久性と加速力。<br>⚫ <b>八相 (Magnetite)</b>: 中温強アルカリ（70℃, 95%, pH 10.5, 窒素脱気 -60%）。強磁性と自動化。<br>⚠️ <b>不純物アカガネアイト:</b> 酸性・好気環境下で副生し、他相の成長を阻害します。曝気弁を窒素脱気（-50%以下）にすることで発生を80%抑制できます。" 
+            content: "<b>4次元パラメータ調律:</b> 耐圧培養リアクター内の「温度（0〜150℃）」「湿度（0〜100%）」「pH（1.0〜14.0）」「気体曝気弁（-100%〜+100%）」を調整して結晶を育てます。<br><b>三元相図（Pourbaix）と結晶相:</b><br>🟡 <b>針相 (Goethite)</b>: 温暖湿潤（30℃, 93%, pH 6.0, 好気曝気 +100%）。基礎生産・共鳴の核。<br>🔴 <b>板相 (Hematite)</b>: 高温乾燥（125℃, 5%, pH 4.0, 微好気 +10%）。熱耐久性と加速力。<br>⚫ <b>八相 (Magnetite)</b>: 中温強アルカリ（70℃, 95%, pH 10.5, 窒素脱気 -60%）。強磁性と自動化。<br>⚠️ <b>不純物アカガネイト:</b> 酸性・好気環境下で副生し、他相の成長を阻害します。曝気弁を窒素脱気（-50%以下）にすることで発生を80%抑制できます。" 
         },
         { 
             id: 'help_cryst_3',
             title: "12. 過飽和度 (Supersaturation) と結晶サージ", 
             color: "#f1c40f", 
-            content: "<b>溶質の蓄積:</b> 投入された粗結晶は毎秒リアクター内に溶質（Dissolved Solute）として溶解し、飽和閾値（10.0g）に対する割合として「過飽和度（σ）」が蓄積されます。<br><b>結晶サージ (Crystal Surge):</b> 過飽和度が <b>σ ≧ 100%</b> に達すると発動可能！蓄積した溶質を一瞬で活性結晶へ相転移させ、過飽和倍率 $(1 + (\\sigma/100)^{1.8} \\times 0.75)$ の大量析出と「結晶研磨粉末」を獲得します。<br><b>自発核生成 (Spontaneous Nucleation):</b> 過飽和度が 150% に達すると穏やかな自発核生成が自動発動し、放置中でも溶質が無駄にならず成長し続けます。" 
+            content: "<b>溶質の蓄積:</b> 投入された粗結晶は毎秒リアクター内に溶質（Dissolved Solute）として溶解し、飽和閾値（10.0g）に対する割合として「過飽和度（σ）」が蓄積されます。<br><b>結晶サージ (Crystal Surge):</b> 過飽和度が <b>σ ≧ 100%</b> に達すると発動可能！蓄積した溶質を一瞬で活性結晶へ相転移させ、過飽和倍率 (1 + (σ/100)^1.8 × 0.75) の大量析出と「結晶研磨粉末」を獲得します（結晶質量が上限に達している場合は溶質を消費しないよう保護されます）。<br><b>自発核生成 (Spontaneous Nucleation):</b> 過飽和度が 150% に達すると穏やかな自発核生成が自動発動し、放置中でも溶質が無駄にならず成長し続けます。" 
         },
         { 
             id: 'help_cryst_4',
             title: "13. 水熱臨界過圧とオストワルド熟成", 
             color: "#e67e22", 
-            content: "<b>水熱過圧 (Hydrothermal Pressure):</b> 100℃以上の高温域で運転すると蒸気圧が蓄積し、過圧倍率（85%〜98%で最大 5.0倍〜10.0倍）により結晶成長が爆発的に加速します。<br><b>吹鳴急冷 (Blowout) 対策:</b> 圧力が100%に達すると安全弁が吹鳴し、リアクターが20℃へ急冷・一定時間サージ停止のペナルティを受けます。手動で「排気弁（VENT）」を開放して適正圧力を維持し、蒸気ブーストを獲得しましょう。<br><b>温浴熟成 (Ostwald Ripening):</b> 60〜80℃の温浴モードを起動すると、微細結晶や不純物アカガネアイトを溶解・再結晶化し、主相結晶へと相転移させます。<br><b>母岩刻印 (Seed Bedrock):</b> 結晶の5%を種岩盤として刻印することで、次周以降も恒久パッシブ成長倍率が得られます。" 
+            content: "<b>水熱過圧 (Hydrothermal Pressure):</b> 100℃以上の高温域で運転すると蒸気圧が蓄積し、過圧倍率（85%〜98%で最大 5.0倍〜10.0倍）により結晶成長が爆発的に加速します。<br><b>吹鳴急冷 (Blowout) 対策:</b> 圧力が100%に達すると安全弁が吹鳴し、リアクターが20℃へ急冷・一定時間サージ停止のペナルティを受けます。手動で「排気弁（VENT）」を開放して適正圧力を維持し、蒸気ブーストを獲得しましょう。<br><b>温浴熟成 (Ostwald Ripening):</b> 60〜80℃の温浴モードを起動すると、微細結晶や不純物アカガネイトを溶解・再結晶化し、主相結晶へと相転移させます。<br><b>母岩刻印 (Seed Bedrock):</b> 結晶の5%を種岩盤として刻印することで、次周以降も恒久パッシブ成長倍率が得られます。" 
         },
         { 
             id: 'help_cryst_5',
             title: "14. 結晶調和共鳴 (Resonance) と超次元展示室 (Gallery)", 
             color: "#2ecc71", 
-            content: "<b>調和エネルギー (Harmonic Energy):</b> 3相の質量比率が均衡するほど「調和指数」が高まり、調和エネルギー（HE）を産生します。共鳴同調室で「針状・板状・八面体・交響曲」の4モードを切り替えて多次元バフを発動できます。<br><b>超次元彫刻の制作と展示:</b> 結晶質量を消費して制作した彫刻は永続保持され、「展示スロット」（初期1枠、CMで最大4枠）にセットすることで常時発動します。<br><b>セット共鳴シナジー:</b> 「冶金学の三位一体」など、特定の彫刻の組み合わせで追加の共鳴ボーナスが発動します。<br><b>研磨の無限伸長:</b> 手動クリックや結晶研磨粉末により、展示彫刻の効果倍率を無限に引き上げることが可能です。" 
+            content: "<b>調和エネルギー (Harmonic Energy):</b> 3相の質量比率が均衡するほど「調和指数」が高まり、調和エネルギー（HE）を産生します。共鳴同調室で「針状・板状・八面体・交響曲」の4モードを切り替えて多次元バフを発動できます。<br><b>複数種の結晶を残して素材を集めるコツ:</b> リアクターの<b>「相別上限配分」ボタン（100% / 50% / 34%）</b>で各相の上限比率を割り振ることで、1種が総容量を独占するのを防げます。環境パラメータを別の相へ切り替えても<b>既存の他結晶は保持</b>されるため、順に育成して彫刻素材を揃えられます（不要な相を削りたい時のみ個別パージを使用。アカガネイトは30℃前後・湿度90%・pH1.0〜2.5・曝気+50〜100%で生成可能）。<br><b>超次元彫刻の制作と展示（ドラッグ＆ドロップ対応）:</b> 結晶質量を消費して制作した彫刻は永続保持され、「展示スロット」（初期1枠、Study 1 / CM6 / CM8 / Study 92 で拡張）へクリックまたはドラッグ＆ドロップでセットできます。<br><b>セット共鳴シナジー:</b> 「冶金学の三位一体」など、特定の彫刻の組み合わせで追加の共鳴ボーナスが発動します。<br><b>彫刻の研磨と結晶研磨粉末:</b> 展示彫刻は素材研磨・手動手入れのほか、結晶サージで得られる<b>結晶研磨粉末</b>を消費する「粉末研磨（+100%XP）」で一気に強化できます（研磨粉末は所持しているだけでも結晶化後のクリック倍率を底上げします）。研磨上限は通常 <b>Lv.10</b>（「錆太郎顕彰碑」展示時は最大 <b>Lv.25</b>）です。" 
         },
         { 
             id: 'help_cryst_6',
             title: "15. 結晶化マイルストーン (CM) と自動化の完成", 
             color: "#9b59b6", 
-            content: "<b>CM解除条件:</b> 「結晶化回数」または「総結晶質量」のいずれかを満たすことで CM1〜CM10 が自動解除されます。<br>・<b>CM1:</b> 転生の獲得PPを毎秒100%自動獲得（オンライン・オフライン両対応）<br>・<b>CM2 & CM3:</b> 全オートバイヤーの間隔半減 ＆ 0ms即時購入固定・常時max購入<br>・<b>CM4:</b> 結晶化リセット時、通常＆無限アップグレードを100%完全保持<br>・<b>CM5:</b> 通常の無限挑戦（IC 1〜8）を自動一括クリア扱い、最大報酬を常時付与<br>・<b>CM6, 8, 10:</b> 展示スロットが最大4枠まで全拡張、CM10で基礎結晶成長速度が恒久2.0倍！<br>・<b>CM7:</b> 結晶化リセット時に粗結晶の10%を引き継ぎ<br>・<b>CM9:</b> 培養リアクターに「自動調圧ボタン」が追加され、ワンタップで目的相の最適環境へ調律完了！" 
+            content: "<b>CM解除条件:</b> 「結晶化回数」または「総結晶質量」を満たすことで CM1〜CM10 が自動解除されます（一部は結晶化の試練 CT クリアが必須）。<br>・<b>CM1:</b> 転生の獲得PPの10%/秒を自動獲得<br>・<b>CM2 & CM4:</b> オートバイヤー間隔50%短縮（CM2）＆ 全オートバイヤー0ms即時購入固定（CM4）<br>・<b>CM3 & CM7:</b> 結晶化リセット時に通常強化（CM3）・無限強化（CM7）を100%保持<br>・<b>CM5 (CT1必須) & CM8 (CT2必須):</b> 通常無限挑戦（IC1〜4 / IC5〜8）を自動一括クリア扱い（CM5で常にBI維持・IM50保持、CM8で展示スロット+1）<br>・<b>CM6 & CM10 (CT3必須):</b> 展示スロット拡張（最大4枠）＆ CM10で全相の基礎成長速度が恒久2.0倍<br>・<b>CM9:</b> 培養リアクターに「最適環境への自動調圧」機能を追加" 
+        },
+        {
+            id: 'help_cryst_7',
+            title: "16. 結晶格子 (Lattice Studies) と結晶化の試練 (CT)",
+            color: "#1abc9c",
+            content: "<b>結晶格子（Lattice Studies）:</b> 結晶化リセットで得られるCP（結晶点）を消費してツリー上の研究を解放します。三相同調（No.51〜53）は排他選択ですが、No.81「量子重ね合わせ」で全同時取得が可能になります。研究のリスペック（リセット）やプリセット保存にも対応しています。<br><b>結晶化の試練（CT1〜CT4）:</b> 「温度0℃固定」「pH1.0固定」「湿度0%固定」「不純物5倍」などの極限環境と次元・IM制限のもとで目標錆を目指す高難度試練です。クリアすると<b>総結晶質量の上限（Cap）が大幅拡張</b>され、恒久パッシブ報酬や CM5/8/10 の解放条件も満たせます。"
         }
     ],
     sculptures: [
         {
             id: 'sc_scraper',
             name: '初代・錆太郎のスクレイパー',
+            image: 'images/sculptures/sc_scraper.jpg',
             desc: '通常クリックパワーが10倍になり、毎秒1回自動クリックが発動する',
             effectDesc: '通常クリック効果 x10 ＆ 秒間1回自動クリック',
             cost: { goethite: 10 }
@@ -1286,6 +1794,7 @@ window.GAME_DATA = {
         {
             id: 'sc_gear',
             name: '無限の錆歯車',
+            image: 'images/sculptures/sc_gear.jpg',
             desc: 'オートバイヤーの購入量が2倍になる',
             effectDesc: 'オートバイヤー購入量 x2',
             cost: { magnetite: 15 }
@@ -1293,6 +1802,7 @@ window.GAME_DATA = {
         {
             id: 'sc_tablet',
             name: '永遠の考古学石板',
+            image: 'images/sculptures/sc_tablet.svg',
             desc: '結晶化リセット時の獲得結晶点（CP）が2倍になる',
             effectDesc: '獲得結晶点 (CP) x2',
             cost: { goethite: 50, hematite: 50, magnetite: 50 }
@@ -1300,6 +1810,7 @@ window.GAME_DATA = {
         {
             id: 'sc_salt_curse',
             name: '塩化アカガネイトの呪像',
+            image: 'images/sculptures/sc_salt_curse.svg',
             desc: '通常次元の生産力（RPS）が 1/100 に低下する代わりに、ビッグクランチ時の獲得IP量が1000倍になる',
             effectDesc: '通常次元生産 x0.01 ＆ 獲得IP x1000',
             cost: { akaganeite: 5 }
@@ -1307,6 +1818,7 @@ window.GAME_DATA = {
         {
             id: 'sc_precision_chisel',
             name: '超硬質タガネ',
+            image: 'images/sculptures/sc_precision_chisel.svg',
             desc: '通常クリックパワーが100倍になり、毎秒9回自動クリックが発動。さらにクリックパワー対数値の12%が全次元倍率に対数加算される',
             effectDesc: '通常クリック x100 ＆ 秒間9回自動クリック ＆ クリック対数の12%を全次元倍率に加算',
             cost: { goethite: 150, magnetite: 75 }
@@ -1314,6 +1826,7 @@ window.GAME_DATA = {
         {
             id: 'sc_chronos_dial',
             name: '歪曲時空の天体儀',
+            image: 'images/sculptures/sc_chronos_dial.jpg',
             desc: 'ゲーム進行速度が+40%加速し、オートバイヤーの購入間隔が35%短縮、オフライン進行効率が+30%向上する',
             effectDesc: 'ゲーム速度 +40% ＆ バイヤー間隔 -35% ＆ オフライン効率 +30%',
             cost: { magnetite: 300, hematite: 100 }
@@ -1321,6 +1834,7 @@ window.GAME_DATA = {
         {
             id: 'sc_transmutation_furnace',
             name: '紅蓮の転炉・相転移炉',
+            image: 'images/sculptures/sc_transmutation_furnace.jpg',
             desc: '熱トポタキシ相転移の基本変換効率が98%に上昇、相転移速度が4倍になり、相転移中は獲得IPが1000倍になる',
             effectDesc: '相転移効率 98% ＆ 相転移速度 x4 ＆ 相転移中獲得IP x1000',
             cost: { hematite: 800, goethite: 400 }
@@ -1328,6 +1842,7 @@ window.GAME_DATA = {
         {
             id: 'sc_astrolabe_resonance',
             name: '調和の四重奏共鳴儀',
+            image: 'images/sculptures/sc_astrolabe_resonance.svg',
             desc: '結晶調和指数の下限が0.40に固定され、調和エネルギー獲得量が3.5倍になる。さらに各共鳴モードの指数が+0.06強化される',
             effectDesc: '調和指数下限 40% ＆ HE獲得量 x3.5 ＆ 共鳴指数 +0.06',
             cost: { goethite: 600, hematite: 600, magnetite: 600 }
@@ -1335,6 +1850,7 @@ window.GAME_DATA = {
         {
             id: 'sc_void_caliper',
             name: '虚無を測るノギス',
+            image: 'images/sculptures/sc_void_caliper.svg',
             desc: '通常次元の生産力（RPS）が1e-10に激減するが、獲得IPが大幅増加(+30 + 8*log10(1+Akaganeite))し、アカガネイトによる磁鉄鉱デバフを無効化する',
             effectDesc: '通常次元生産 x1e-10 ＆ 獲得IP爆増 ＆ アカガネイトの磁鉄デバフ無効化',
             cost: { akaganeite: 40, hematite: 1500 }
@@ -1342,6 +1858,7 @@ window.GAME_DATA = {
         {
             id: 'sc_monument_sabi',
             name: '錆太郎顕彰碑・無尽蔵の錆神像',
+            image: 'images/sculptures/sc_monument_sabi.svg',
             desc: '結晶化リセット時の獲得CPが3倍になり、粗結晶の15%がリセット後も維持される。さらに彫刻の最大研磨レベルが25に拡張される',
             effectDesc: '獲得CP x3 ＆ 粗結晶15%維持 ＆ 彫刻最大研磨Lv25',
             cost: { goethite: 2500, hematite: 2500, magnetite: 2500, akaganeite: 80 }
@@ -1393,25 +1910,25 @@ window.GAME_DATA = {
         { id: 51, name: '針鉄格子同調', desc: '針鉄鉱（Goethite）による秒間生産（RPS）の乗算効果を 1.5倍 にする', cost: 3, req: [4], excl: [52, 53], row: 5, col: 10 },
         { id: 52, name: '赤鉄格子同調', desc: '赤鉄鉱（Hematite）によるPP/IP獲得倍率の乗算効果を 1.5倍 にする', cost: 3, req: [4], excl: [51, 53], row: 5, col: 26 },
         { id: 53, name: '磁鉄格子同調', desc: '磁鉄鉱（Magnetite）によるゲーム進行速度バフの効果を 1.5倍 にする', cost: 3, req: [4], excl: [51, 52], row: 5, col: 42 },
-        { id: 61, name: '針鉄過飽和', desc: '針鉄鉱の最大許容量上限(Cap)を +20% する', cost: 5, req: [51], excl: [], row: 6, col: 10 },
-        { id: 62, name: '赤鉄触媒', desc: '通常・無限アップグレード of コスト倍率の上昇を 5% 緩和する', cost: 5, req: [52], excl: [], row: 6, col: 26 },
+        { id: 61, name: '針鉄過飽和', desc: '総結晶質量の最大許容量上限(Cap)を +20% する', cost: 5, req: [51], excl: [], row: 6, col: 10 },
+        { id: 62, name: '赤鉄触媒', desc: '通常・無限アップグレードのコスト倍率の上昇を 5% 緩和する', cost: 5, req: [52], excl: [], row: 6, col: 26 },
         { id: 63, name: '磁鉄同調', desc: '磁鉄鉱の初期成長率を常時 +30% する', cost: 5, req: [53], excl: [], row: 6, col: 42 },
         { id: 71, name: '針赤混相格子', desc: '展示中の彫刻1つにつき全結晶成長率 +15%', cost: 8, req: [61, 62], excl: [], row: 7, col: 18 },
         { id: 72, name: '赤磁混相格子', desc: 'クリアした結晶化の試練1つにつき CP獲得量 +20%', cost: 8, req: [62, 63], excl: [], row: 7, col: 34 },
         { id: 81, name: '量子重ね合わせ', desc: '三相同調の排他制限(Exclusions)を無効化し、すべての同調を購入可能にする', cost: 12, req: [71, 72], excl: [], row: 8, col: 26 },
-        { id: 82, name: '逆相帰還', desc: '研究No.2（構造安定化）の効果を 10倍 に増幅する', cost: 30, req: [71], excl: [], row: 8, col: 10 },
-        { id: 83, name: '磁場反転', desc: '研究No.3（熱力学拡張）のスライダー可動域を限界まで拡張する', cost: 30, req: [72], excl: [], row: 8, col: 42 },
+        { id: 82, name: '逆相帰還', desc: '研究No.2（構造安定化）の効果を 10倍 に増幅する', cost: 30, req: [71], visualLoopbacks: [2], excl: [], row: 8, col: 10 },
+        { id: 83, name: '磁場反転', desc: '研究No.3（熱力学拡張）のスライダー可動域を限界まで拡張する', cost: 30, req: [72], visualLoopbacks: [3], excl: [], row: 8, col: 42 },
         { id: 91, name: 'アカガネの呪縛', desc: 'アカガネイト（Akaganeite）の成長抑制デバフを 15% 軽減する', cost: 50, req: [82, 81], excl: [], row: 9, col: 18 },
         { id: 92, name: '三相臨界融合', desc: '結晶彫刻の展示スロット数をさらに +1 する', cost: 50, req: [81, 83], excl: [], row: 9, col: 34 },
-        { id: 99, name: '超次元特異点', desc: '粗結晶の獲得制限上限を撤廃、さらに粗結晶量に応じて全次元の生産力が爆発的に増加する', cost: 100, req: [91, 92, 1], excl: [], row: 10, col: 26 },
+        { id: 99, name: '超次元特異点', desc: '粗結晶の獲得制限上限を撤廃、さらに粗結晶量に応じて全次元の生産力が爆発的に増加する', cost: 100, req: [91, 92], visualLoopbacks: [1], excl: [], row: 10, col: 26 },
         { id: 101, name: '首部中枢', desc: '結晶化リセット時の獲得結晶点（CP）が常に 1.5倍 になる', cost: 150, req: [99], excl: [], row: 11, col: 26 },
         { id: 102, name: '左肩部転移', desc: '針鉄鉱（Goethite）の生産速度を 2倍 にする', cost: 200, req: [101], excl: [], row: 12, col: 22 },
         { id: 103, name: '右肩部転移', desc: '磁鉄鉱（Magnetite）の生産速度を 2倍 にする', cost: 200, req: [101], excl: [], row: 12, col: 30 },
         { id: 104, name: '胴体上部', desc: '全結晶の成長速度を +50% する', cost: 250, req: [101, 102, 103], excl: [], row: 14, col: 26 },
-        { id: 105, name: '左腕基部', desc: '針鉄鉱の最大許容量を 1.5倍 にする', cost: 350, req: [102, 104], excl: [], row: 16, col: 18 },
+        { id: 105, name: '左腕基部', desc: '総結晶質量の最大許容量を 1.5倍 にする', cost: 350, req: [102, 104], excl: [], row: 16, col: 18 },
         { id: 106, name: '右腕基部', desc: '磁鉄鉱によるゲーム速度上昇効果を 1.1倍 に増幅する', cost: 350, req: [103, 104], excl: [], row: 16, col: 34 },
-        { id: 107, name: '左上腕部', desc: '針鉄鉱の生産力増加に基づき、全次元の生産力を +20% する', cost: 500, req: [105], excl: [], row: 18, col: 14 },
-        { id: 108, name: '右上腕部', desc: '磁鉄鉱の生産力増加に基づき、全次元の生産力を +20% する', cost: 500, req: [106], excl: [], row: 18, col: 38 },
+        { id: 107, name: '左上腕部', desc: '全次元の生産力を +20% する', cost: 500, req: [105], excl: [], row: 18, col: 14 },
+        { id: 108, name: '右上腕部', desc: '全次元の生産力を +20% する', cost: 500, req: [106], excl: [], row: 18, col: 38 },
         { id: 109, name: '胴体中部', desc: 'CPの獲得量が、所持している結晶研究数1つにつき +5% される', cost: 750, req: [104, 107, 108], excl: [], row: 20, col: 26 },
         { id: 110, name: '左前腕部', desc: '赤鉄鉱（Hematite）の生産速度を 2倍 にする', cost: 1000, req: [107], excl: [], row: 22, col: 12 },
         { id: 111, name: '右前腕部', desc: '赤鉄鉱の生産力によるPP/IP獲得倍率を 1.2倍 に増幅する', cost: 1000, req: [108], excl: [], row: 22, col: 40 },
@@ -1449,7 +1966,7 @@ window.GAME_DATA = {
             envConstraint: '温度 0℃ 固定',
             dimConstraint: '上位次元凍結 (T1〜T4 のみ稼働・購入可。T5〜T8停止)',
             disabledIMs: 'IM1, IM2, IM20 (生産ブースト無効)',
-            weakness: '対数圧縮 (e150超過で0.75乗、e250超過で0.5乗)',
+            weakness: '対数圧縮 (e150超過で0.72乗)',
             goalLog: 350,
             capBonus: 500,
             passiveReward: '針鉄鉱成長速度 +25%'
@@ -1473,7 +1990,7 @@ window.GAME_DATA = {
             envConstraint: '湿度 0% 固定',
             dimConstraint: '逆境 (T5〜T8 のみ稼働・購入可。T1〜T4停止、T5が直接錆生産)',
             disabledIMs: 'IM5, IM10 (自動化・短縮無効)',
-            weakness: '対数圧縮 (e600超過で0.7乗、e1000超過で0.5乗)',
+            weakness: '対数圧縮 (e600超過で0.705乗)',
             goalLog: 1400,
             capBonus: 5000,
             passiveReward: '磁鉄鉱ゲーム速度効果 +15%'
@@ -1485,7 +2002,7 @@ window.GAME_DATA = {
             envConstraint: 'アカガネイト成長 5倍',
             dimConstraint: 'T8単独牽引 (T8のみ直接購入可能、下位次元を連鎖生成)',
             disabledIMs: 'IM1, IM2, IM4, IM5, IM7, IM10, IM20 (主要IM全面無効)',
-            weakness: '複合弱体化 (対数圧縮 e600/e1200 ＆ 購入倍率減衰)',
+            weakness: '複合弱体化 (対数圧縮 e600超過で0.73乗 ＆ 購入倍率減衰)',
             goalLog: 2200,
             capBonus: 20000,
             passiveReward: 'アカガネイト不純物デバフ 30%カット'
@@ -1497,45 +2014,42 @@ window.GAME_DATA = {
         {
             version: "0.1.7",
             title: "錆の結晶化 (Crystallization) 正式開幕！",
-            date: "2026/09/07",
+            date: "2026/12/30",
             isMajor: true,
-            summary: "第3の転生層「結晶化」が遂に正式実装！培養リアクター、美術回廊、格子ツリー、共鳴システムなど膨大な新要素が開放されます。",
+            summary: "第3の転生層「錆の結晶化」が正式開幕！4次元培養リアクター・超次元彫刻ギャラリー・結晶格子ツリー・4大結晶化試練（CT1〜4）・IC 6〜10 Lv.6〜8 解禁・新実績＆BGM拡充・20Hz高速処理まで一挙実装した過去最大規模のアップデートです。",
             highlights: [
-                "💎 新転生層【結晶化 (Crystallization)】正式解禁 (到達目標 e924.75 錆)",
-                "🧪 4次元環境制御【培養リアクター】による3相（針・板・八面体）結晶育成",
-                "🏛️ 恒久パッシブ【美術回廊（超次元彫刻）】＆研磨・相乗シナジー",
-                "🕸️ 膨大なスキルツリー【結晶格子（Lattice Studies）】全画面展開対応",
-                "🛠️ 開発者モードのF12完全分離 ＆ 快適なご意見・バグ報告フォーム新設"
+                "💎 新転生層【錆の結晶化 (Crystallization)】正式開幕（到達目標 e924.75 錆）",
+                "🧪 培養リアクター完全実装（相別上限配分・自動サージ 100/145/195%・自動安全排気・温浴熟成）",
+                "🏛️ 超次元彫刻ギャラリー（ドラッグ＆ドロップ展示・粉末研磨 +100%XP・セット共鳴シナジー）",
+                "🕸️ 結晶格子ツリー＆結晶化の試練（CT1〜4）・無限挑戦 IC 6〜10 Lv.6〜8 二段階解禁",
+                "🎵 ニュース新聞記事モーダル・BGM 11曲拡充・新実績24種（計131種）＆ 20Hz 高速処理対応"
             ],
             details: {
                 features: [
-                    "第3の転生層「結晶化 (Crystallization)」の正式解禁 (e924.75 錆 / 308 IP / 100 EP)",
-                    "4次元パラメータ調律による結晶培養リアクター（温度・湿度・pH・曝気弁）",
-                    "3大結晶相（針相ゲーサイト・板相ヘマタイト・八相マグネタイト）の動的析出シミュレーション",
-                    "過飽和度（σ）に基づく「結晶サージ」と研磨粉末の獲得",
-                    "結晶質量を消費して制作・展示する「超次元彫刻（美術回廊）」と相乗セット効果",
-                    "全画面展開・ズーム・プリセット保存に対応した「結晶格子（Lattice Tree）」",
-                    "極限環境に挑む4大「結晶化の試練（Trials）」と最大許容量拡大",
-                    "結晶化回数・総質量で永続ボーナスが解禁される「結晶化マイルストーン (CM1〜10)」",
-                    "調和周波数をチューニングする「結晶共鳴（Crystal Resonance）」システム"
+                    "第3の転生層「錆の結晶化 (Crystallization)」正式解禁（e924.75 錆到達＋特別フラッシュ＆結晶破片演出）",
+                    "4次元環境制御リアクター（温度・湿度・pH・気体曝気弁）＆ 複数結晶を同時保持できる相別上限配分・個別パージ",
+                    "過飽和度（σ）に基づく結晶サージ・自動サージ（100% / 145% / 195%）・自動安全排気・温浴熟成・母岩刻印",
+                    "超次元彫刻ギャラリー（ドラッグ＆ドロップ展示・素材研磨・粉末研磨 +100%XP・手動手入れ・セット共鳴シナジー）",
+                    "全画面展開・ズーム・プリセット保存に対応した「結晶格子（Lattice Studies）」＆ 4モード「結晶調和共鳴」",
+                    "極限環境に挑む4大「結晶化の試練（CT1〜CT4）」＆ 結晶化マイルストーン（CM1〜CM10：CM4 0ms固定・CM5 常時BI維持）",
+                    "結晶化後の無限挑戦 IC 6〜10 Lv.6〜8 二段階解禁＆報酬大幅強化、新実績24種（計131種）・結晶化ニュース24件（計392件）",
+                    "ニュースティッカーをクリックして読める「超次元新聞記事モーダル」＆ BGM 11曲への大幅拡充"
                 ],
                 balance: [
-                    "初結晶化達成後のクリックブレーキ完全撤廃と研磨度による無限スケール",
-                    "オストワルド熟成とシード岩盤による低適合度環境での結晶保護",
-                    "熱水オーバードライブ＆蒸気パージ機能による過圧ペナルティ緩和",
-                    "通常無限挑戦（IC 1〜8）および転生アップグレードの保持条件緩和（CM4〜5連携）"
+                    "CT1〜CT4 段階別の滑らかな C1 連続ソフトキャップ導入により、垂直壁ドンや過度な放置暴走を解消しつつ自然な成長曲線を確立",
+                    "初結晶化後の大気圏ドラッグ撤廃・CTクリア数によるクリックブレーキ段階緩和・彫刻研磨上限（Lv.10／錆太郎顕彰碑展示でLv.25）",
+                    "酸性・好気環境でのアカガネイト副生（通常成長・自発核生成・サージ対応）と窒素脱気 80% 抑制・温浴熟成による浄化転移を整備",
+                    "結晶化マイルストーン（CM1〜CM10）と IM50（BIコスト 5.00e5 割引）の連携強化および古参セーブの安全な数値接続"
                 ],
                 qol: [
-                    "開発者ツール（デバッグメニュー）の通常UIからの完全分離（F12コンソール連動）",
-                    "開発元へ直接意見や不具合を送信できるフィードバックフォームの設置",
-                    "結晶格子ツリーのスタート位置ジャンプボタン＆モバイル用FAB閉じるボタン",
-                    "大型アップデート告知ポップアップ＆更新履歴アコーディオンモーダルの導入",
-                    "オートバイヤーのカテゴリ別プログレッシブ開示（初回解禁時の演出強化）"
+                    "メインロジックループの 50ms（20Hz）高速化（UI描画は100ms維持）＆ 自動BC/転生直後の即時購入で高速周回性能を最大4倍化",
+                    "旧サイト（mmm2025.netlify.app）からの 1クリック自動セーブ引継ぎ（URLフラグメント #import= 対応・?legacy=1 旧版起動対応）",
+                    "モバイル表示のタッチ領域最適化（44px以上）・リアクター解説モーダル・ヘルプ閲覧進捗バッジ・開発者ツールF12分離"
                 ],
                 fixes: [
-                    "オフライン進行計算時の極端な生産量変動による境界値クラッシュの修正",
-                    "高解像度ディスプレイにおける三元相図（Pourbaix）キャンバスの描画ズレ修正",
-                    "セーブデータ暗号化形式（SBT3）と旧形式データの安全な自動マイグレーション処理"
+                    "結晶化の試練（CT）中の手動/自動クリック正規換算・購入/リセット残高同期・圧縮RPS/クリック表示の一致を完全修正",
+                    "結晶質量上限到達時の溶質・粗結晶保護、セーブ復元時の履歴ログ保護、オフライン高速処理の時刻同期を修正",
+                    "セーブデータ暗号化形式（SBT3）および v0.1.3〜v0.1.6 系旧セーブからの安全な自動マイグレーションを検証・強化"
                 ]
             }
         },

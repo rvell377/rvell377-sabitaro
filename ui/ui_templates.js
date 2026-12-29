@@ -6,6 +6,8 @@
 (function(window) {
     let lastAutobuyerHash = "";
     let lastAchievementHash = "";
+    let lastMilestoneCardsHash = "";
+    let lastMilestoneGoalKey = "";
 
     const UITemplates = {
         updateMilestoneUI: function() {
@@ -14,28 +16,60 @@
             // 状態を明示的に取得して描画
             const goalInfo = gameLogic.getNextGoalInfo();
             const accent = goalInfo ? goalInfo.themeColor : 'var(--color-prestige)';
-            
-            // 1. 最優先目標（タブのトップに強調表示）
-            let topHtml = "";
-            if (goalInfo) {
-                topHtml = `
-                    <div class="upgrade-card" style="background: linear-gradient(135deg, ${accent}22, rgba(0,0,0,0.4)); border: 2px solid ${accent}; padding: 20px; margin-bottom: 20px;">
-                        <div style="font-size: 0.8rem; color: ${accent}; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 1px;">👑 現在の最優先目標</div>
-                        <div style="font-size: 1.3rem; font-weight: bold; margin-bottom: 12px;">${goalInfo.name} <span style="color: ${accent}; font-family: monospace;">(${goalInfo.progress.toFixed(1)}%)</span></div>
-                        <div style="width:100%; height:12px; background:rgba(255,255,255,0.05); border-radius:6px; overflow:hidden; border: 1px solid rgba(255,255,255,0.1); margin-bottom:12px;">
-                            <div style="width:${goalInfo.progress}%; height:100%; background: linear-gradient(90deg, ${accent}, #fff); box-shadow: 0 0 10px ${accent}88; transition: width 0.3s ease;"></div>
-                        </div>
-                        <div style="display: flex; justify-content: space-between; font-size: 0.85rem;">
-                            <span style="color: var(--text-dim);"><b style="color:${accent}">報酬:</b> ${goalInfo.rewardPreview}</span>
-                            <span style="color: #fff; font-weight: bold;">目標: <span style="color:${accent}">${goalInfo.remainingText}</span></span>
-                        </div>
-                    </div>
-                `;
+            const isCrystExperienced = ((state.totalCrystallizationCount || 0) > 0 || (state.crystallizationCount || 0) > 0 || (state.crystalPoints || 0) > 0 || (state.rawCrystallon || 0) > 0 || (state.crystalMilestones && state.crystalMilestones.length > 0));
+            const showIM = (gameLogic.isPostBC() || (state.totalInfinityCount || 0) > 0 || (state.infinityCount || 0) > 0 || isCrystExperienced);
+
+            // 構造コンテナを初回のみ作成し、毎フレームの全体 innerHTML 破壊によるちらつきを防止
+            let topHost = document.getElementById('milestone-top-goal-host');
+            let cardsHost = document.getElementById('milestone-cards-host');
+            if (!topHost || !cardsHost) {
+                this.elements.milestoneList.innerHTML = '<div id="milestone-top-goal-host"></div><div id="milestone-cards-host"></div>';
+                topHost = document.getElementById('milestone-top-goal-host');
+                cardsHost = document.getElementById('milestone-cards-host');
+                lastMilestoneGoalKey = "";
+                lastMilestoneCardsHash = "";
             }
+
+            // 1. 最優先目標（枠は目標切替時のみ再構築し、進捗バー・数値のみ差分更新）
+            if (goalInfo) {
+                const goalKey = `${goalInfo.name}|${accent}|${goalInfo.rewardPreview}`;
+                if (goalKey !== lastMilestoneGoalKey) {
+                    lastMilestoneGoalKey = goalKey;
+                    topHost.innerHTML = `
+                        <div class="upgrade-card" style="background: linear-gradient(135deg, ${accent}22, rgba(0,0,0,0.4)); border: 2px solid ${accent}; padding: 20px; margin-bottom: 20px;">
+                            <div style="font-size: 0.8rem; color: ${accent}; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 1px;">👑 現在の最優先目標</div>
+                            <div style="font-size: 1.3rem; font-weight: bold; margin-bottom: 12px;">${goalInfo.name} <span id="milestone-goal-pct" style="color: ${accent}; font-family: monospace;">(${goalInfo.progress.toFixed(1)}%)</span></div>
+                            <div style="width:100%; height:12px; background:rgba(255,255,255,0.05); border-radius:6px; overflow:hidden; border: 1px solid rgba(255,255,255,0.1); margin-bottom:12px;">
+                                <div id="milestone-goal-bar" style="width:${goalInfo.progress}%; height:100%; background: linear-gradient(90deg, ${accent}, #fff); box-shadow: 0 0 10px ${accent}88; transition: width 0.3s ease;"></div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; font-size: 0.85rem;">
+                                <span style="color: var(--text-dim);"><b style="color:${accent}">報酬:</b> ${goalInfo.rewardPreview}</span>
+                                <span style="color: #fff; font-weight: bold;">目標: <span id="milestone-goal-rem" style="color:${accent}">${goalInfo.remainingText}</span></span>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    const pctEl = document.getElementById('milestone-goal-pct');
+                    const barEl = document.getElementById('milestone-goal-bar');
+                    const remEl = document.getElementById('milestone-goal-rem');
+                    const nextPct = `(${goalInfo.progress.toFixed(1)}%)`;
+                    const nextWidth = `${goalInfo.progress}%`;
+                    if (pctEl && pctEl.textContent !== nextPct) pctEl.textContent = nextPct;
+                    if (barEl && barEl.style.width !== nextWidth) barEl.style.width = nextWidth;
+                    if (remEl && remEl.textContent !== goalInfo.remainingText) remEl.textContent = goalInfo.remainingText;
+                }
+            } else if (lastMilestoneGoalKey !== "NONE") {
+                lastMilestoneGoalKey = "NONE";
+                topHost.innerHTML = "";
+            }
+
+            // 2〜4. マイルストーン一覧（達成状況や解禁状態が変わった時のみ再描画）
+            const cardsHash = `${isCrystExperienced ? 1 : 0}|${showIM ? 1 : 0}|${(state.crystalMilestones || []).join(',')}|${(state.infinityMilestones || []).join(',')}|${(state.prestigeMilestones || []).join(',')}`;
+            if (cardsHash === lastMilestoneCardsHash) return;
+            lastMilestoneCardsHash = cardsHash;
 
             // 2. 結晶化マイルストーン (CM) 一覧
             let cmHtml = "";
-            const isCrystExperienced = ((state.crystallizationCount || 0) > 0 || (state.crystalPoints || 0) > 0 || (state.rawCrystallon || 0) > 0 || (state.crystalMilestones && state.crystalMilestones.length > 0));
             if (GAME_DATA.crystalMilestones && isCrystExperienced) {
                 const cmList = GAME_DATA.crystalMilestones.map(m => {
                     const reached = state.crystalMilestones && state.crystalMilestones.includes(m.id);
@@ -68,7 +102,7 @@
 
             // 3. 無限マイルストーン (IM) 一覧
             let imHtml = "";
-            if (gameLogic.isPostBC() || state.infinityCount > 0 || isCrystExperienced) {
+            if (showIM) {
                 const imList = GAME_DATA.infinityMilestones.map(m => {
                     const reached = state.infinityMilestones.includes(m.id);
                     return `
@@ -109,24 +143,31 @@
             const pmHeader = `<div style="margin: 20px 0 10px; border-bottom: 1px solid var(--color-prestige); padding-bottom: 5px; color: var(--color-prestige); font-size: 0.85rem; text-transform: uppercase; font-weight: bold; letter-spacing: 1px;">🚩 転生マイルストーン</div>`;
             const pmContainer = `<div class="upgrade-grid" style="margin-top: 0; padding-top: 0;">${pmList}</div>`;
 
-            this.elements.milestoneList.innerHTML = topHtml + cmHtml + imHtml + pmHeader + pmContainer;
+            cardsHost.innerHTML = cmHtml + imHtml + pmHeader + pmContainer;
         },
 
         updateAutobuyerUI: function(force = false) {
-            if (!this.elements.autobuyerList) return;
-            const currentHash = JSON.stringify(state.autobuyers) + JSON.stringify(state.challengeLevels) + state.eternalUpgrades.length;
+            if (!this.elements || !this.elements.autobuyerList) return;
+            const rawAutoClickRate = (window.Calc && typeof Calc.getRawAutoClickRate === 'function') ? Calc.getRawAutoClickRate() : 0;
+            const isPostBCFlag = (window.gameLogic && typeof gameLogic.isPostBC === 'function' && gameLogic.isPostBC()) ? 1 : 0;
+            const imLen = state.infinityMilestones ? state.infinityMilestones.length : 0;
+            const cmLen = state.crystalMilestones ? state.crystalMilestones.length : 0;
+            const currentHash = JSON.stringify(state.autobuyers) + "|" + JSON.stringify(state.challengeLevels) + "|" + state.eternalUpgrades.length + "|" + (state.infinityUpgrades ? state.infinityUpgrades.length : 0) + "|" + imLen + "|" + cmLen + "|" + isPostBCFlag + "|" + (state.isInfinityBroken ? 1 : 0) + "|" + (state.debugMode ? 1 : 0) + "|" + rawAutoClickRate.toFixed(2);
             if (!force && currentHash === lastAutobuyerHash) return;
             lastAutobuyerHash = currentHash;
 
             this.elements.autobuyerList.innerHTML = '';
-            const addBuyer = (key, label, condition, intervalText = "", extraHtml = "", headerExtraHtml = "") => {
+            const unlockedKeys = [];
+            const addBuyer = (key, label, condition, intervalText = "", extraHtml = "", headerExtraHtml = "", customTitle = null) => {
                 if (!condition) return;
-                const active = state.autobuyers[key];
+                unlockedKeys.push(key);
+                const active = (key === 'autoClick' || key === 'normalUpgrades') ? (state.autobuyers[key] !== false) : !!state.autobuyers[key];
+                const titleText = customTitle || `${label} 自動購入`;
                 const div = document.createElement('div');
                 div.className = `upgrade-card ${active ? 'bought' : ''}`;
                 div.innerHTML = `
                     <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <span class="card-title">${label} 自動購入 ${intervalText ? `<span class="interval-badge">${intervalText}</span>` : ''}</span>
+                        <span class="card-title">${titleText} ${intervalText ? `<span class="interval-badge">${intervalText}</span>` : ''}</span>
                         <div style="display:flex; align-items:center; gap:8px;">
                             ${headerExtraHtml}
                             <div class="toggle-btn ${active ? 'active' : ''}" id="toggle-auto-${key}">
@@ -139,10 +180,40 @@
                 this.elements.autobuyerList.appendChild(div);
                 const btn = document.getElementById(`toggle-auto-${key}`);
                 if (btn) btn.onclick = () => { 
-                    state.autobuyers[key] = !state.autobuyers[key]; 
+                    state.autobuyers[key] = !active; 
+                    if (window.saveGame) saveGame();
                     this.updateAutobuyerUI(true); 
                 };
             };
+
+            // 一括ON/OFF バー
+            const bulkBar = document.createElement('div');
+            bulkBar.className = 'upgrade-card';
+            bulkBar.style.cssText = 'padding: 10px 14px; margin-bottom: 10px; background: rgba(46, 204, 113, 0.06); border: 1px solid rgba(46, 204, 113, 0.25); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;';
+            bulkBar.innerHTML = `
+                <div>
+                    <span style="font-size:0.85rem; color:#2ecc71; font-weight:bold;">🤖 自動化一括制御</span>
+                    <div style="font-size:0.72rem; color:var(--text-dim); margin-top:2px;">解禁済みの自動化をまとめてON/OFFします</div>
+                </div>
+                <div style="display:flex; gap:6px;">
+                    <button id="auto-all-on-btn" class="shop-btn" style="padding:4px 10px; font-size:0.75rem; background:#27ae60; color:#fff; border:1px solid rgba(255,255,255,0.25); border-radius:4px; cursor:pointer; font-weight:bold;">すべてON</button>
+                    <button id="auto-all-off-btn" class="shop-btn" style="padding:4px 10px; font-size:0.75rem; background:#c0392b; color:#fff; border:1px solid rgba(255,255,255,0.25); border-radius:4px; cursor:pointer; font-weight:bold;">すべてOFF</button>
+                </div>
+            `;
+            this.elements.autobuyerList.appendChild(bulkBar);
+
+            // 自動クリック (彫刻 / 永久強化で実際に自動クリック源を持つ時のみ表示)
+            const autoClickUnlocked = rawAutoClickRate > 0;
+            const autoClickRateLabel = `${rawAutoClickRate.toFixed(1)}回/s`;
+            addBuyer('autoClick', '自動クリック', autoClickUnlocked, autoClickRateLabel, '', '', '🖱️ 自動クリック (Auto-Click)');
+
+            // 通常強化 自動購入 (inf_auto_upg 所持時のみ表示)
+            const normalUpgAutoUnlocked = Boolean(state.infinityUpgrades && state.infinityUpgrades.includes('inf_auto_upg'));
+            addBuyer('normalUpgrades', '通常強化', normalUpgAutoUnlocked, 'INSTANT', '', '', '✨ 通常強化 自動購入');
+
+            // ∞強化 自動購入 (限界突破済み または CM7所持時のみ表示)
+            const infUpgAutoUnlocked = Boolean(state.isInfinityBroken || (state.crystalMilestones && state.crystalMilestones.includes('cryst_mile_7')));
+            addBuyer('infUpgrades', '∞強化', infUpgAutoUnlocked, 'INSTANT', '', '', '♾️ ∞強化 自動購入');
 
             // 次元の自動購入モード一括制御バー（いずれかの次元オートバイヤーが解禁されている場合）
             const hasAnyDimBuyer = [1, 2, 3, 4, 5, 6, 7, 8].some(i => {
@@ -171,8 +242,12 @@
                     modeBtn.onclick = () => {
                         state.autobuyers.dimBuyMode = (state.autobuyers.dimBuyMode === 'single') ? 'max' : 'single';
                         state.autobuyers.dimBuyModes = {};
-                        if (typeof showToast === 'function') {
-                            showToast(`次元自動購入モードを「${state.autobuyers.dimBuyMode === 'single' ? '1個ずつ購入' : 'Max一括購入'}」に変更しました`);
+                        if (this.showToast) {
+                            this.showToast({
+                                name: '自動購入設定',
+                                icon: '🤖',
+                                desc: `次元自動購入モードを「${state.autobuyers.dimBuyMode === 'single' ? '1個ずつ購入' : 'Max一括購入'}」に変更しました`
+                            });
                         }
                         this.updateAutobuyerUI(true);
                         if (window.saveGame) saveGame();
@@ -189,7 +264,7 @@
                 
                 const dimKey = `d${i}`;
                 const currentMode = (state.autobuyers.dimBuyModes && state.autobuyers.dimBuyModes[dimKey]) || state.autobuyers.dimBuyMode || 'max';
-                const isInstant = intervalText === 'INSTANT' || (state.crystalMilestones && state.crystalMilestones.includes('cryst_mile_4')) || state.debugMode;
+                const isInstant = intervalText === 'INSTANT' || (state.crystalMilestones && state.crystalMilestones.includes('cryst_mile_4'));
                 
                 let headerExtraHtml = "";
                 if (isInstant && isUnlocked) {
@@ -228,17 +303,31 @@
             const crunchIntervalText = (typeof crunchReward === 'number') ? `${crunchReward.toFixed(0)}s` : (crunchReward === 'precision' ? 'SMART' : '');
             let crunchSettingsHtml = "";
             if (crunchReward === 'precision') {
-                const s = state.autobuyers.crunchSettings || { mode: "fixed", value: "308" };
+                const s = state.autobuyers.crunchSettings || { mode: "fixed", value: "308", peakThreshold: 0.8, minTimeLimit: 5 };
+                const isPeak = (s.mode === 'peak');
+                const initRes = (!isPeak && typeof validatePrecisionInput === 'function') ? validatePrecisionInput(s.value, s.mode || 'fixed') : { valid: true, previewText: '' };
+                const safeVal = String(s.value !== undefined ? s.value : "308").replace(/"/g, '&quot;');
+                const peakPct = Math.round((s.peakThreshold !== undefined ? s.peakThreshold : 0.8) * 100);
+                const minSec = s.minTimeLimit !== undefined ? s.minTimeLimit : 5;
                 crunchSettingsHtml = `
                     <div class="precision-panel" style="margin-top:10px; padding:10px; background:rgba(0,0,0,0.3); border-radius:5px; border:1px solid var(--color-infinity);">
                         <div style="font-size:0.7rem; color:var(--color-infinity); margin-bottom:5px;">⚙️ 精密クランチ設定</div>
-                        <select onchange="state.autobuyers.crunchSettings.mode = this.value; saveGame();" style="width:100%; background:#222; color:#fff; border:1px solid #444; font-size:0.75rem; border-radius:3px; padding:2px;">
-                            <option value="fixed" ${s.mode === 'fixed' ? 'selected' : ''}>固定目標 (Log10)</option>
+                        <select onchange="state.autobuyers.crunchSettings.mode = this.value; if(window.uiManager && uiManager.updateAutobuyerUI) { uiManager.updateAutobuyerUI(true); } else if(window.uiManager && uiManager.refreshInlinePrecisionPreview) { uiManager.refreshInlinePrecisionPreview(this.parentElement, this.value); } saveGame();" style="width:100%; background:#222; color:#fff; border:1px solid #444; font-size:0.75rem; border-radius:3px; padding:2px;">
+                            <option value="fixed" ${s.mode === 'fixed' ? 'selected' : ''}>固定目標 (例: 1.37e3 / 1e308 / 1.5M / Log10)</option>
                             <option value="relative" ${s.mode === 'relative' ? 'selected' : ''}>前回比 (n倍)</option>
                             <option value="time" ${s.mode === 'time' ? 'selected' : ''}>時間指定 (秒)</option>
+                            <option value="peak" ${isPeak ? 'selected' : ''}>効率優先 (ピーク監視)</option>
                         </select>
-                        <input type="text" value="${s.value}" onchange="let v = parseFloat(this.value); if (isNaN(v) || !isFinite(v) || v < 0) { alert('無効な値です。指数表記 (例: 1e5) または数値を入力してください。'); this.value = '308'; state.autobuyers.crunchSettings.value = '308'; } else { state.autobuyers.crunchSettings.value = this.value; } saveGame();" 
-                            style="width:100%; margin-top:5px; background:#111; color:var(--color-infinity); border:1px solid #444; font-size:0.8rem; text-align:center; border-radius:3px;">
+                        ${isPeak ? `
+                            <div class="precision-preview" style="font-size:0.72rem; margin-top:6px; text-align:center; color:#00d5ff;">📉 閾値: ${peakPct}% / ⏳ 最小猶予: ${minSec}秒</div>
+                        ` : `
+                            <input type="text" value="${safeVal}"
+                                oninput="if(window.uiManager && uiManager.refreshInlinePrecisionPreview) uiManager.refreshInlinePrecisionPreview(this.parentElement, state.autobuyers.crunchSettings.mode, this.value);"
+                                onchange="const m = state.autobuyers.crunchSettings.mode || 'fixed'; const res = validatePrecisionInput(this.value, m); if (!res.valid) { alert('無効な値です。指数表記 (例: 1.37e3, 1e500, ee4)・単位 (1.5M, 100万)・Log10 (308, log308) を入力してください。'); const fb = (m === 'time' ? '1' : (m === 'relative' ? '2' : '308')); this.value = fb; state.autobuyers.crunchSettings.value = fb; } else { state.autobuyers.crunchSettings.value = this.value.trim(); } if(window.uiManager && uiManager.refreshInlinePrecisionPreview) uiManager.refreshInlinePrecisionPreview(this.parentElement, m, this.value); saveGame();"
+                                style="width:100%; margin-top:5px; background:#111; color:var(--color-infinity); border:1px solid #444; font-size:0.8rem; text-align:center; border-radius:3px;">
+                            <div class="precision-preview" style="font-size:0.68rem; margin-top:4px; text-align:center; color:${initRes.valid ? 'var(--text-dim, #aaa)' : '#ff6b6b'};">${initRes.previewText || ''}</div>
+                        `}
+                        <button type="button" class="modern-btn" onclick="if(window.uiManager && uiManager.showCrunchSettingsModal) uiManager.showCrunchSettingsModal();" style="width:100%; margin-top:6px; font-size:0.74rem;">⚙️ 詳細設定（ピーク監視・閾値）</button>
                     </div>
                 `;
             }
@@ -247,24 +336,78 @@
             // 自動転生 (IM10) + 設定
             if (state.infinityMilestones.includes('inf_mile_10')) {
                 const s = state.autobuyers.prestigeSettings || { mode: "fixed", value: "20" };
+                const initRes = (typeof validatePrecisionInput === 'function') ? validatePrecisionInput(s.value, s.mode || 'fixed') : { valid: true, previewText: '' };
+                const safeVal = String(s.value !== undefined ? s.value : "20").replace(/"/g, '&quot;');
                 const prestigeSettingsHtml = `
                     <div class="precision-panel" style="margin-top:10px; padding:10px; background:rgba(0,0,0,0.3); border-radius:5px; border:1px solid var(--color-prestige);">
                         <div style="font-size:0.7rem; color:var(--color-prestige); margin-bottom:5px;">⚙️ 自動転生設定</div>
-                        <select onchange="state.autobuyers.prestigeSettings.mode = this.value; saveGame();" style="width:100%; background:#222; color:#fff; border:1px solid #444; font-size:0.75rem; border-radius:3px; padding:2px;">
-                            <option value="fixed" ${s.mode === 'fixed' ? 'selected' : ''}>固定目標 (Log10)</option>
+                        <select onchange="state.autobuyers.prestigeSettings.mode = this.value; if(window.uiManager && uiManager.refreshInlinePrecisionPreview) uiManager.refreshInlinePrecisionPreview(this.parentElement, this.value); saveGame();" style="width:100%; background:#222; color:#fff; border:1px solid #444; font-size:0.75rem; border-radius:3px; padding:2px;">
+                            <option value="fixed" ${s.mode === 'fixed' ? 'selected' : ''}>固定目標 (例: 1.37e3 / 1e308 / 1.5M / Log10)</option>
                             <option value="relative" ${s.mode === 'relative' ? 'selected' : ''}>前回比 (n倍)</option>
                             <option value="time" ${s.mode === 'time' ? 'selected' : ''}>時間指定 (秒)</option>
                         </select>
-                        <input type="text" value="${s.value}" onchange="let v = parseFloat(this.value); if (isNaN(v) || !isFinite(v) || v < 0) { alert('無効な値です。指数表記 (例: 1e5) または数値を入力してください。'); this.value = '20'; state.autobuyers.prestigeSettings.value = '20'; } else { state.autobuyers.prestigeSettings.value = this.value; } saveGame();" 
+                        <input type="text" value="${safeVal}"
+                            oninput="if(window.uiManager && uiManager.refreshInlinePrecisionPreview) uiManager.refreshInlinePrecisionPreview(this.parentElement, state.autobuyers.prestigeSettings.mode, this.value);"
+                            onchange="const m = state.autobuyers.prestigeSettings.mode || 'fixed'; const res = validatePrecisionInput(this.value, m); if (!res.valid) { alert('無効な値です。指数表記 (例: 1.37e3, 1e500, ee4)・単位 (1.5M, 100万)・Log10 (20, log20) を入力してください。'); const fb = (m === 'time' ? '1' : (m === 'relative' ? '2' : '20')); this.value = fb; state.autobuyers.prestigeSettings.value = fb; } else { state.autobuyers.prestigeSettings.value = this.value.trim(); } if(window.uiManager && uiManager.refreshInlinePrecisionPreview) uiManager.refreshInlinePrecisionPreview(this.parentElement, m, this.value); saveGame();"
                             style="width:100%; margin-top:5px; background:#111; color:var(--color-prestige); border:1px solid #444; font-size:0.8rem; text-align:center; border-radius:3px;">
+                        <div class="precision-preview" style="font-size:0.68rem; margin-top:4px; text-align:center; color:${initRes.valid ? 'var(--text-dim, #aaa)' : '#ff6b6b'};">${initRes.previewText || ''}</div>
                     </div>
                 `;
                 addBuyer('prestige', '自動転生', true, 'SMART', prestigeSettingsHtml);
             }
 
-            // 自動次元供犠 (IC8)
+            // 自動次元供犠 (IC8) + 倍率設定
             const sacrificeUnlocked = (gameLogic.getChallengeReward(8) === 'auto');
-            addBuyer('sacrifice', '次元供犠', sacrificeUnlocked, sacrificeUnlocked ? "SMART" : "");
+            let sacrificeSettingsHtml = "";
+            if (sacrificeUnlocked) {
+                if (!state.autobuyers.sacrificeSettings) {
+                    state.autobuyers.sacrificeSettings = { multiplier: "1.1" };
+                }
+                const sacS = state.autobuyers.sacrificeSettings;
+                const sacValRaw = (sacS.multiplier !== undefined && sacS.multiplier !== null && String(sacS.multiplier).trim() !== '') ? String(sacS.multiplier) : "1.1";
+                const sacInitRes = (typeof validatePrecisionInput === 'function') ? validatePrecisionInput(sacValRaw, 'relative') : { valid: true, previewText: '' };
+                const safeSacVal = sacValRaw.replace(/"/g, '&quot;');
+                sacrificeSettingsHtml = `
+                    <div class="precision-panel" style="margin-top:10px; padding:10px; background:rgba(0,0,0,0.3); border-radius:5px; border:1px solid #f39c12;">
+                        <div style="font-size:0.7rem; color:#f39c12; margin-bottom:5px;">⚙️ 自動供犠設定</div>
+                        <div style="font-size:0.68rem; color:var(--text-dim, #aaa); margin-bottom:4px;">発動倍率 (例: 1.1 / 2 / 10 / 1.37e3 / 1e5 / 1.5K)</div>
+                        <input type="text" value="${safeSacVal}"
+                            oninput="if(window.uiManager && uiManager.refreshInlinePrecisionPreview) uiManager.refreshInlinePrecisionPreview(this.parentElement, 'relative', this.value);"
+                            onchange="const res = validatePrecisionInput(this.value, 'relative'); if (!res.valid || !res.logDecimal || res.logDecimal.lt(0.001)) { alert('無効な値です。1より大きい倍率を入力してください (例: 1.1, 2, 10, 1.37e3, 1e5, 1.5K)。'); this.value = '1.1'; state.autobuyers.sacrificeSettings.multiplier = '1.1'; } else { state.autobuyers.sacrificeSettings.multiplier = this.value.trim(); } if(window.uiManager && uiManager.refreshInlinePrecisionPreview) uiManager.refreshInlinePrecisionPreview(this.parentElement, 'relative', this.value); saveGame();"
+                            style="width:100%; margin-top:4px; background:#111; color:#f39c12; border:1px solid #444; font-size:0.8rem; text-align:center; border-radius:3px;">
+                        <div class="precision-preview" style="font-size:0.68rem; margin-top:4px; text-align:center; color:${sacInitRes.valid ? 'var(--text-dim, #aaa)' : '#ff6b6b'};">${sacInitRes.previewText || ''}</div>
+                    </div>
+                `;
+            }
+            addBuyer('sacrifice', '次元供犠', sacrificeUnlocked, sacrificeUnlocked ? "SMART" : "", sacrificeSettingsHtml);
+
+            // 解禁済みオートバイヤーが0個の時は一括バーを隠し、案内カードを表示
+            if (unlockedKeys.length === 0) {
+                bulkBar.style.display = 'none';
+                const emptyCard = document.createElement('div');
+                emptyCard.className = 'upgrade-card';
+                emptyCard.style.cssText = 'padding: 16px; text-align: center; color: var(--text-dim); font-size: 0.82rem;';
+                emptyCard.textContent = '現在利用可能な自動購入機はありません（無限挑戦のクリアや強化購入で解禁されます）';
+                this.elements.autobuyerList.appendChild(emptyCard);
+            }
+
+            // 一括ON/OFFボタンのイベント接続
+            const allOnBtn = document.getElementById('auto-all-on-btn');
+            const allOffBtn = document.getElementById('auto-all-off-btn');
+            if (allOnBtn) {
+                allOnBtn.onclick = () => {
+                    unlockedKeys.forEach(k => { state.autobuyers[k] = true; });
+                    if (window.saveGame) saveGame();
+                    this.updateAutobuyerUI(true);
+                };
+            }
+            if (allOffBtn) {
+                allOffBtn.onclick = () => {
+                    unlockedKeys.forEach(k => { state.autobuyers[k] = false; });
+                    if (window.saveGame) saveGame();
+                    this.updateAutobuyerUI(true);
+                };
+            }
         },
 
         updateAchievementUI: function(force = false) {
@@ -313,6 +456,23 @@
             let perSecLabel = "毎秒(RPS): ";
             let nextGainLabel = "";
 
+            const isSelectedIn = (el) => {
+                if (!el || typeof window === 'undefined' || typeof window.getSelection !== 'function') return false;
+                try {
+                    const sel = window.getSelection();
+                    if (!sel || sel.isCollapsed) return false;
+                    return (sel.anchorNode && el.contains(sel.anchorNode)) || (sel.focusNode && el.contains(sel.focusNode));
+                } catch (e) {
+                    return false;
+                }
+            };
+            const safeSetText = (el, text) => {
+                if (!el || isSelectedIn(el)) return;
+                if (el.textContent !== text) el.textContent = text;
+            };
+
+            const hasPrestigedEver = (state.totalPrestigeCount || 0) > 0 || (state.prestigeCount || 0) > 0 || (state.totalInfinityCount || 0) > 0 || (state.infinityCount || 0) > 0 || (state.crystallizationCount || 0) > 0 || decGt(state.prestigePointsLog, -Infinity);
+
             if (state.uiFocusLayer === 1) { // Infinity (IP)
                 displayLog = state.infinityPointsLog;
                 unit = "∞錆";
@@ -320,6 +480,7 @@
                 perSecLabel = "IP/sec: ";
                 const iGL = gameLogic.getInfGainLog();
                 if (decGt(iGL, -Infinity)) nextGainLabel = ` | 次回: +${formatLog(iGL, notation)}`;
+                else if ((state.totalInfinityCount || 0) > 0) nextGainLabel = ` | 次回: +0`;
             } else if (state.uiFocusLayer === 2) { // Crystallization (CP)
                 const cpCount = state.crystalPoints || 0;
                 displayLog = cpCount > 0 ? Math.log10(cpCount) : new Decimal(-Infinity);
@@ -327,73 +488,93 @@
                 perSecLabel = "粗結晶: ";
                 const rawCryst = (state.rawCrystallon || 0);
                 perSecLog = rawCryst > 0 ? Math.log10(rawCryst) : new Decimal(-Infinity);
-                const cpGain = (window.Calc && Calc.getCPGain) ? Calc.getCPGain() : 0;
+                const cpGain = (window.Calc && Calc.getCPGain) ? Math.floor(Calc.getCPGain()) : 0;
                 nextGainLabel = ` | 次回: +${cpGain} CP`;
             } else { // Rust (Default)
                 displayLog = state.pointsLog;
                 unit = "錆";
-                perSecLog = (state.dimensions[0]) ? (decGt(state.dimensions[0].countLog, -Infinity) ? Decimal.add(state.dimensions[0].countLog, Math.log10(state.dimensions[0].baseProduction)).add(gameLogic.getDimMultLog(0)) : new Decimal(-Infinity)) : new Decimal(-Infinity);
+                perSecLog = (window.Calc && typeof Calc.getEffectiveRustPerSecLog === 'function')
+                    ? Calc.getEffectiveRustPerSecLog()
+                    : new Decimal(-Infinity);
                 perSecLabel = "毎秒(RPS): ";
                 const pGL = gameLogic.getPrestigeGainLog();
                 if (decGt(pGL, -Infinity)) nextGainLabel = ` | 次回: +${formatLog(pGL, notation)} 記憶`;
+                else if (hasPrestigedEver) nextGainLabel = ` | 次回: +0 記憶`;
             }
 
             if (state.uiFocusLayer === 2) {
-                this.elements.pointDisplay.textContent = (state.crystalPoints || 0).toLocaleString();
+                safeSetText(this.elements.pointDisplay, (state.crystalPoints || 0).toLocaleString());
             } else {
-                this.elements.pointDisplay.textContent = formatLog(displayLog, notation);
+                safeSetText(this.elements.pointDisplay, formatLog(displayLog, notation));
             }
-            if (this.elements.resourceUnit) this.elements.resourceUnit.textContent = unit;
+            if (this.elements.resourceUnit) safeSetText(this.elements.resourceUnit, unit);
             if (window.debugSpeed === 0) {
                 perSecLog = new Decimal(-Infinity);
             }
             if (this.elements.dynamicStatusLine) {
                 if (state.uiFocusLayer === 2) {
-                    this.elements.dynamicStatusLine.textContent = `${perSecLabel}${(state.rawCrystallon || 0).toLocaleString()}${nextGainLabel}`;
+                    safeSetText(this.elements.dynamicStatusLine, `${perSecLabel}${(state.rawCrystallon || 0).toLocaleString()}${nextGainLabel}`);
                 } else {
-                    this.elements.dynamicStatusLine.textContent = `${perSecLabel}${formatLog(perSecLog, notation)}${nextGainLabel}`;
+                    let autoClickSuffix = "";
+                    if (state.uiFocusLayer !== 1 && window.debugSpeed !== 0 && window.Calc && typeof Calc.getAutoClickRate === 'function') {
+                        const autoClickRate = Calc.getAutoClickRate();
+                        if (autoClickRate > 0 && typeof Calc.getAutoClickRPSLog === 'function') {
+                            let autoClickRpsLog = Calc.getAutoClickRPSLog();
+                            if (state.activeCrystalTrial && typeof Calc.getTrialCompressedRateLog === 'function') {
+                                autoClickRpsLog = Calc.getTrialCompressedRateLog(autoClickRpsLog, state.activeCrystalTrial);
+                            }
+                            autoClickSuffix = ` (+クリック: ${formatLog(autoClickRpsLog, notation)}/s)`;
+                        }
+                    }
+                    safeSetText(this.elements.dynamicStatusLine, `${perSecLabel}${formatLog(perSecLog, notation)}${autoClickSuffix}${nextGainLabel}`);
                 }
             }
 
-            // フォーカスに応じた小さな表示の更新
+            // フォーカスに応じた小さな表示の更新 (自動BC/転生中に消えたり出たりしてちらつかないよう解禁後は常時維持)
             if (this.elements.rustPointsTiny) {
-                if (state.uiFocusLayer !== 0 && decGt(state.pointsLog, -Infinity)) {
+                if (state.uiFocusLayer !== 0 && (decGt(state.pointsLog, -Infinity) || hasPrestigedEver)) {
                     this.elements.rustPointsTiny.style.display = 'inline-block';
-                    this.elements.rustPointsTiny.textContent = `錆: ${formatLog(state.pointsLog, notation)}`;
+                    safeSetText(this.elements.rustPointsTiny, `錆: ${formatLog(state.pointsLog, notation)}`);
                 } else {
                     this.elements.rustPointsTiny.style.display = 'none';
                 }
             }
             if (this.elements.prestigePointsTiny) {
-                this.elements.prestigePointsTiny.textContent = decGt(state.prestigePointsLog, -Infinity) ? `記憶: ${formatLog(state.prestigePointsLog, notation)}` : '';
+                if (hasPrestigedEver) {
+                    this.elements.prestigePointsTiny.style.display = 'inline-block';
+                    safeSetText(this.elements.prestigePointsTiny, `記憶: ${decGt(state.prestigePointsLog, -Infinity) ? formatLog(state.prestigePointsLog, notation) : '0'}`);
+                } else {
+                    this.elements.prestigePointsTiny.style.display = 'none';
+                    safeSetText(this.elements.prestigePointsTiny, '');
+                }
             }
             if (this.elements.infinityPointsTiny) {
-                const isInfUnlocked = (state.infinityCount > 0 || decGt(state.infinityPointsLog, -Infinity) || (state.crystallizationCount || 0) > 0);
+                const isInfUnlocked = ((state.totalInfinityCount || 0) > 0 || state.infinityCount > 0 || decGt(state.infinityPointsLog, -Infinity) || (state.totalCrystallizationCount || 0) > 0 || (state.crystallizationCount || 0) > 0);
                 if (state.uiFocusLayer !== 1 && isInfUnlocked) {
                     this.elements.infinityPointsTiny.style.display = 'inline-block';
                     const totalIPSLog = gameLogic.getTotalIPPerSecLog();
                     if (decGte(totalIPSLog, -100)) {
-                        this.elements.infinityPointsTiny.textContent = `IP: ${formatLog(state.infinityPointsLog, notation)} (+${formatLog(totalIPSLog, notation)}/s)`;
+                        safeSetText(this.elements.infinityPointsTiny, `IP: ${formatLog(state.infinityPointsLog, notation)} (+${formatLog(totalIPSLog, notation)}/s)`);
                     } else {
-                        this.elements.infinityPointsTiny.textContent = `IP: ${formatLog(state.infinityPointsLog, notation)}`;
+                        safeSetText(this.elements.infinityPointsTiny, `IP: ${formatLog(state.infinityPointsLog, notation)}`);
                     }
                 } else {
                     this.elements.infinityPointsTiny.style.display = 'none';
                 }
             }
             if (this.elements.crystalPointsTiny) {
-                const isCrystUnlocked = ((state.crystallizationCount || 0) > 0 || (state.crystalPoints || 0) > 0 || decGte(state.pointsLog, 924.75));
+                const isCrystUnlocked = ((state.totalCrystallizationCount || 0) > 0 || (state.crystallizationCount || 0) > 0 || (state.crystalPoints || 0) > 0 || decGte(state.pointsLog, 924.75));
                 if (state.uiFocusLayer !== 2 && isCrystUnlocked) {
                     this.elements.crystalPointsTiny.style.display = 'inline-block';
-                    this.elements.crystalPointsTiny.textContent = `CP: ${(state.crystalPoints || 0).toLocaleString()}`;
+                    safeSetText(this.elements.crystalPointsTiny, `CP: ${(state.crystalPoints || 0).toLocaleString()}`);
                 } else {
                     this.elements.crystalPointsTiny.style.display = 'none';
                 }
             }
             if (this.elements.eternityPointsTiny) {
-                if (decGt(state.eternityPointsLog, -Infinity)) {
+                if ((state.eternalCount || 0) > 0 || decGt(state.eternityPointsLog, -Infinity)) {
                     this.elements.eternityPointsTiny.style.display = 'inline-block';
-                    this.elements.eternityPointsTiny.textContent = `永: ${formatLog(state.eternityPointsLog, notation)}`;
+                    safeSetText(this.elements.eternityPointsTiny, `永: ${formatLog(state.eternityPointsLog, notation)}`);
                 } else {
                     this.elements.eternityPointsTiny.style.display = 'none';
                 }
@@ -413,7 +594,9 @@
             }
 
             // RPS display
-            let rpsLog = (window.debugSpeed === 0) ? new Decimal(-Infinity) : ((state.dimensions[0]) ? (decGt(state.dimensions[0].countLog, -Infinity) ? Decimal.add(state.dimensions[0].countLog, Math.log10(state.dimensions[0].baseProduction)).add(gameLogic.getDimMultLog(0)) : new Decimal(-Infinity)) : new Decimal(-Infinity));
+            let rpsLog = (window.Calc && typeof Calc.getEffectiveRustPerSecLog === 'function')
+                ? Calc.getEffectiveRustPerSecLog()
+                : new Decimal(-Infinity);
             if (this.elements.rpsDisplay) this.elements.rpsDisplay.textContent = formatLog(rpsLog, notation);
 
             const emerBtn = document.getElementById('emergency-prestige-btn');
@@ -444,6 +627,9 @@
             if (this.elements.bgmVolumeValue && state.settings) {
                 this.elements.bgmVolumeValue.textContent = state.settings.bgmVolumePercent + "%";
             }
+            if (typeof this.updateBGMPlayerUI === 'function') {
+                this.updateBGMPlayerUI();
+            }
 
             const soundOn = !!(state.settings && state.settings.soundEnabled);
             if (this.elements.toggleSoundBtn) {
@@ -462,6 +648,20 @@
                 const autoSoundOn = !!(state.settings && state.settings.autoSoundEnabled);
                 this.elements.toggleAutoSoundBtn.textContent = autoSoundOn ? 'ON' : 'OFF';
                 this.elements.toggleAutoSoundBtn.classList.toggle('active', autoSoundOn);
+            }
+
+            const resetTransformBtn = this.elements.toggleResetTransformBtn || document.getElementById('toggle-reset-transform-btn');
+            if (resetTransformBtn) {
+                const transformOn = !(state.settings && state.settings.resetTransformEffect === false);
+                resetTransformBtn.textContent = transformOn ? 'ON' : 'OFF';
+                resetTransformBtn.classList.toggle('active', transformOn);
+            }
+
+            const holdConfirmBtn = this.elements.toggleHoldConfirmBtn || document.getElementById('toggle-hold-confirm-btn');
+            if (holdConfirmBtn) {
+                const holdOn = !(state.settings && state.settings.holdToConfirmReset === false);
+                holdConfirmBtn.textContent = holdOn ? 'ON' : 'OFF';
+                holdConfirmBtn.classList.toggle('active', holdOn);
             }
 
             const shouldShowSound = true;
@@ -496,7 +696,8 @@
 
             if (currentTab === 'dimensions') {
                 state.dimensions.forEach(d => {
-                    const visible = (d.id === 0 || (state.dimensions[d.id-1] && state.dimensions[d.id-1].bought > 0) || d.bought > 0 || decGt(state.infinityCount, 0) || (d.id === 7 && decGt(state.sacrificeMultiplierLog, 0)));
+                    const canBuyDim = (typeof Calc !== 'undefined' && typeof Calc.canBuyDimension === 'function') ? Calc.canBuyDimension(d.id) : true;
+                    const visible = (d.id === 0 || (state.dimensions[d.id-1] && state.dimensions[d.id-1].bought > 0) || d.bought > 0 || decGt(state.infinityCount, 0) || (d.id === 7 && decGt(state.sacrificeMultiplierLog, 0)) || Boolean(state.activeCrystalTrial && canBuyDim));
                     const row = document.getElementById(`dim-row-${d.id}`); 
                     if (row) row.style.display = visible ? 'table-row' : 'none';
                     
@@ -505,8 +706,17 @@
                     const cL = gameLogic.getBuyCostLog(d.id, buyN); 
                     const bBtn = document.getElementById(`buy-dim-${d.id}`);
                     if (bBtn) { 
-                        bBtn.disabled = decLt(state.pointsLog, Decimal.sub(cL, 1e-12)) || (this.buyQuantity === 'max' && aff <= 0); 
-                        bBtn.innerHTML = `購入(${buyN})<br><span>${formatLog(cL, notation)}</span>`; 
+                        bBtn.disabled = !canBuyDim || decLt(state.pointsLog, Decimal.sub(cL, 1e-12)) || (this.buyQuantity === 'max' && aff <= 0); 
+                        const qtySpan = document.getElementById(`buy-dim-qty-${d.id}`);
+                        const costSpan = document.getElementById(`buy-dim-cost-${d.id}`);
+                        const nextQtyText = canBuyDim ? `購入(${buyN})` : '❄️ 試練凍結';
+                        const nextCostText = canBuyDim ? formatLog(cL, notation) : '使用不可';
+                        if (qtySpan && costSpan) {
+                            if (qtySpan.textContent !== nextQtyText) qtySpan.textContent = nextQtyText;
+                            if (costSpan.textContent !== nextCostText) costSpan.textContent = nextCostText;
+                        } else {
+                            bBtn.innerHTML = `${nextQtyText}<br><span>${nextCostText}</span>`;
+                        }
                     }
                     const countEl = document.getElementById(`dim-count-${d.id}`); 
                     if (countEl) countEl.textContent = formatLog(d.countLog, notation) + " (" + d.bought + ")";
@@ -528,7 +738,7 @@
             const gL = gameLogic.getPrestigeGainLog();
             const iGL = gameLogic.getInfGainLog();
             const canCrunch = decGt(iGL, -Infinity);
-            const showInfinityAlways = state.infinityCount >= 8 || state.infinityMilestones.includes('inf_mile_10');
+            const showInfinityAlways = (state.totalInfinityCount || 0) > 0 || state.infinityCount > 0 || state.infinityMilestones.includes('inf_mile_10');
 
             if (this.elements.infinityBtn) {
                 this.elements.infinityBtn.style.display = (canCrunch || showInfinityAlways) ? 'flex' : 'none';
@@ -538,7 +748,7 @@
                     this.elements.infinityLabel.textContent = canCrunch ? "BIG CRUNCH (Infinity)" : "Need e308 錆";
                 }
                 if (this.elements.infinityGainArea) {
-                    this.elements.infinityGainArea.style.display = canCrunch ? 'inline' : 'none';
+                    this.elements.infinityGainArea.style.visibility = canCrunch ? 'visible' : 'hidden';
                     if (canCrunch && this.elements.infinityGain) {
                         this.elements.infinityGain.textContent = formatLog(iGL, notation);
                     }
@@ -560,7 +770,7 @@
 
             if (this.elements.prestigeBtn) {
                 const canPrestige = decGt(gL, -Infinity);
-                const showPrestigeAlways = state.infinityCount > 0 || state.totalPrestigeCount >= 8 || state.infinityMilestones.includes('inf_mile_10');
+                const showPrestigeAlways = state.infinityCount > 0 || state.totalPrestigeCount > 0 || state.prestigeCount > 0 || state.infinityMilestones.includes('inf_mile_10');
                 this.elements.prestigeBtn.style.display = (canPrestige || showPrestigeAlways) ? 'flex' : 'none';
                 this.elements.prestigeBtn.disabled = !canPrestige;
                 
@@ -568,22 +778,24 @@
                     this.elements.prestigeLabel.textContent = canPrestige ? "錆転生 (Prestige)" : "Need e20 錆";
                 }
                 if (this.elements.prestigeGainArea) {
-                    this.elements.prestigeGainArea.style.display = canPrestige ? 'inline' : 'none';
+                    this.elements.prestigeGainArea.style.visibility = canPrestige ? 'visible' : 'hidden';
                     if (canPrestige && this.elements.prestigeGain) {
                         this.elements.prestigeGain.textContent = formatLog(gL, notation);
                     }
                 }
-                const isPrestigeRecommended = decGt(state.pointsLog, 23) && state.prestigeCount === 0;
+                const isPrestigeRecommended = decGt(state.pointsLog, 23) && (state.totalPrestigeCount || 0) === 0 && (state.prestigeCount || 0) === 0;
                 this.elements.prestigeBtn.classList.toggle('prestige-pulse', isPrestigeRecommended);
             }
 
-            const isCrystExperienced = ((state.crystallizationCount || 0) > 0 || (state.crystalPoints || 0) > 0 || (state.rawCrystallon || 0) > 0);
+            const isCrystExperienced = ((state.totalCrystallizationCount || 0) > 0 || (state.crystallizationCount || 0) > 0 || (state.crystalPoints || 0) > 0 || (state.rawCrystallon || 0) > 0);
+            const isInfExperienced = ((state.totalInfinityCount || 0) > 0 || (state.infinityCount || 0) > 0 || decGt(state.infinityPointsLog, -Infinity) || isCrystExperienced);
+            const isPreExperienced = ((state.totalPrestigeCount || 0) > 0 || (state.prestigeCount || 0) > 0 || decGt(state.prestigePointsLog, -Infinity) || isInfExperienced);
 
-            if (this.elements.prestigeArea) this.elements.prestigeArea.style.display = (decGt(state.prestigePointsLog, -Infinity) || isCrystExperienced) ? 'block' : 'none';
-            if (this.elements.prestigePoints) this.elements.prestigePoints.textContent = formatLog(state.prestigePointsLog, notation);
+            if (this.elements.prestigeArea) this.elements.prestigeArea.style.display = isPreExperienced ? 'block' : 'none';
+            if (this.elements.prestigePoints) this.elements.prestigePoints.textContent = decGt(state.prestigePointsLog, -Infinity) ? formatLog(state.prestigePointsLog, notation) : '0';
             if (this.elements.prestigeMult) this.elements.prestigeMult.textContent = formatLog(gameLogic.getPrestigeMultLog(), notation);
 
-            if (this.elements.infinityArea) this.elements.infinityArea.style.display = (decGt(state.infinityPointsLog, -Infinity) || state.infinityCount > 0 || isCrystExperienced) ? 'block' : 'none';
+            if (this.elements.infinityArea) this.elements.infinityArea.style.display = isInfExperienced ? 'block' : 'none';
             if (this.elements.infinityPoints) this.elements.infinityPoints.textContent = formatLog(state.infinityPointsLog, notation);
             if (this.elements.infinityPointsIps) {
                 const totalIPSLog = gameLogic.getTotalIPPerSecLog();
@@ -594,7 +806,7 @@
                 }
             }
             
-            if (this.elements.tabBtnInfinity) this.elements.tabBtnInfinity.style.display = (state.infinityCount > 0 || decGt(state.infinityPointsLog, -Infinity) || isCrystExperienced) ? 'inline-block' : 'none';
+            if (this.elements.tabBtnInfinity) this.elements.tabBtnInfinity.style.display = isInfExperienced ? 'inline-block' : 'none';
             if (this.elements.tabBtnEternal) this.elements.tabBtnEternal.style.display = (state.eternalCount > 0 || decGt(state.eternityPointsLog, -Infinity)) ? 'inline-block' : 'none';
             // 自動化タブ (Clean Separation: hasUnlockedAutomation)
             if (state.hasUnlockedAutomation === undefined) {
@@ -614,14 +826,14 @@
             if (this.elements.tabGroupAutomation) this.elements.tabGroupAutomation.style.display = showAutomation ? '' : 'none';
             if (this.elements.mobileNavBtnAutomation) this.elements.mobileNavBtnAutomation.style.display = showAutomation ? 'flex' : 'none';
             if (this.elements.tabBtnAutomation) this.elements.tabBtnAutomation.style.display = showAutomation ? 'inline-block' : 'none';
-            if (this.elements.tabBtnChallenges) this.elements.tabBtnChallenges.style.display = (state.infinityCount > 0 || isCrystExperienced) ? 'inline-block' : 'none';
+            if (this.elements.tabBtnChallenges) this.elements.tabBtnChallenges.style.display = isInfExperienced ? 'inline-block' : 'none';
             if (this.elements.tabBtnMilestones) this.elements.tabBtnMilestones.style.display = (state.totalPrestigeCount > 0 || gameLogic.isPostBC() || isCrystExperienced) ? 'inline-block' : 'none';
             if (this.elements.tabGroupCrystallization) this.elements.tabGroupCrystallization.style.display = (decGte(state.pointsLog, 924.75) || isCrystExperienced) ? '' : 'none';
             if (this.elements.mobileNavBtnCrystallization) this.elements.mobileNavBtnCrystallization.style.display = (decGte(state.pointsLog, 924.75) || isCrystExperienced) ? 'flex' : 'none';
             
             const latticeBtn = document.getElementById('cryst-subtab-btn-lattice');
             const trialsBtn = document.getElementById('cryst-subtab-btn-trials');
-            const isCrystUnlocked = (state.crystallizationCount || 0) > 0 || pointsLogNum >= 924.75;
+            const isCrystUnlocked = ((state.crystallizationCount || 0) > 0 || (state.totalCrystallizationCount || 0) > 0);
             if (latticeBtn) {
                 latticeBtn.classList.toggle('locked', !isCrystUnlocked);
             }
@@ -630,9 +842,13 @@
             }
             
             if (this.elements.breakInfinityBtn) { 
-                this.elements.breakInfinityBtn.style.display = (decGte(state.infinityPointsLog, 6) || state.isInfinityBroken) ? 'block' : 'none'; 
-                this.elements.breakInfinityBtn.textContent = state.isInfinityBroken ? "🌌 限界は突破された" : "限界突破を実行 (1.00e6 ∞錆)"; 
-                this.elements.breakInfinityBtn.disabled = state.isInfinityBroken || decLt(state.infinityPointsLog, 6); 
+                const hasIM50Discount = state.infinityMilestones && state.infinityMilestones.includes('inf_mile_50');
+                const biCostLog = hasIM50Discount ? Math.log10(5e5) : 6;
+                const biCostLabel = hasIM50Discount ? "5.00e5" : "1.00e6";
+                const hasReachedInfinity = (state.infinityCount >= 1) || ((state.totalInfinityCount || 0) >= 1) || state.isInfinityBroken || decGte(state.infinityPointsLog, 0);
+                this.elements.breakInfinityBtn.style.display = hasReachedInfinity ? 'block' : 'none'; 
+                this.elements.breakInfinityBtn.textContent = state.isInfinityBroken ? "🌌 限界は突破された" : `限界突破を実行 (${biCostLabel} ∞錆)`; 
+                this.elements.breakInfinityBtn.disabled = state.isInfinityBroken || decLt(state.infinityPointsLog, biCostLog); 
             }
             
             if (this.elements.breakEternityBtn) {
@@ -658,7 +874,7 @@
                     }
 
                     if (this.elements.sacrificeMultArea) {
-                        this.elements.sacrificeMultArea.style.display = (hasT8 || everSacrificed) ? 'inline' : 'block';
+                        this.elements.sacrificeMultArea.style.display = 'block';
                         if (this.elements.sacrificeMult) {
                             let multText = formatLog(currentSac, notation);
                             if (hasT8) {
@@ -685,18 +901,28 @@
             const canCrystallize = pointsLogNum >= 924.75;
 
             if (this.elements.crystResetBtn) {
+                const showCrystBtn = canCrystallize || isCrystExperienced;
                 if (this.elements.crystResetAreaBtn) {
-                    // 結晶化できないときは1回目以降であっても非表示にする
-                    this.elements.crystResetAreaBtn.style.display = canCrystallize ? 'block' : 'none';
+                    this.elements.crystResetAreaBtn.style.display = showCrystBtn ? 'block' : 'none';
                 }
                 this.elements.crystResetBtn.disabled = !canCrystallize;
-                
+                const crystLabelEl = document.getElementById('cryst-reset-label');
+                if (crystLabelEl) {
+                    const nextLabel = canCrystallize ? '錆の結晶化 (Crystallization)' : 'Need e924.75 錆';
+                    if (crystLabelEl.textContent !== nextLabel) crystLabelEl.textContent = nextLabel;
+                }
+                const crystGainAreaEl = document.getElementById('cryst-reset-gain-area');
+                if (crystGainAreaEl) {
+                    crystGainAreaEl.style.visibility = canCrystallize ? 'visible' : 'hidden';
+                }
                 if (canCrystallize) {
                     if (this.elements.crystResetCpGain) {
-                        this.elements.crystResetCpGain.textContent = gameLogic.getCPGain();
+                        const nextCp = String(Math.floor(gameLogic.getCPGain()));
+                        if (this.elements.crystResetCpGain.textContent !== nextCp) this.elements.crystResetCpGain.textContent = nextCp;
                     }
                     if (this.elements.crystResetCrystallonGain) {
-                        this.elements.crystResetCrystallonGain.textContent = formatDecimal(gameLogic.getCrystallonGain(), notation);
+                        const nextCr = formatDecimal(gameLogic.getCrystallonGain(), notation);
+                        if (this.elements.crystResetCrystallonGain.textContent !== nextCr) this.elements.crystResetCrystallonGain.textContent = nextCr;
                     }
                 }
             }
@@ -721,7 +947,7 @@
                     const b = document.getElementById(`upg-buy-${u.id}`) || (u.id === 'click1' ? document.getElementById('upgrade-btn-0') : null);
                     if (card && b) {
                         const isBI = u.id.startsWith('bi_rust_upg_');
-                        const show = !isBI || (state.isInfinityBroken === true && decGte(state.pointsLog, 308.25));
+                        const show = !isBI || state.isInfinityBroken === true;
                         card.style.display = show ? '' : 'none';
                         
                         if (show) {
@@ -745,7 +971,50 @@
                 });
             }
             if (currentTab === 'eternal-tab') {
-                GAME_DATA.eternityUpgrades.forEach(u => { const b = document.getElementById(`et-buy-${u.id}`); if (b) { const bought = state.eternalUpgrades.includes(u.id); const costLog = gameLogic.getUpgradeCostLog(u, 'et'); b.disabled = bought || decLt(state.eternityPointsLog, costLog); b.textContent = bought ? '済' : `購入: ${formatLog(costLog, notation)} EP`; } });
+                GAME_DATA.eternityUpgrades.forEach(u => {
+                    const b = document.getElementById(`et-buy-${u.id}`);
+                    if (b) {
+                        if (u.comingSoon) {
+                            b.disabled = true;
+                            b.textContent = 'v0.2.0 実装予定';
+                            return;
+                        }
+                        const bought = state.eternalUpgrades.includes(u.id);
+                        const costLog = gameLogic.getUpgradeCostLog(u, 'et');
+                        b.disabled = bought || decLt(state.eternityPointsLog, costLog);
+                        b.textContent = bought ? '済' : `購入: ${formatLog(costLog, notation)} EP`;
+                    }
+                });
+            }
+        },
+
+        updateBGMPlayerUI: function() {
+            const nowPlayingEl = (this.elements && this.elements.bgmNowPlaying) || document.getElementById('bgm-now-playing');
+            const selectEl = (this.elements && this.elements.bgmSelect) || document.getElementById('bgm-select');
+            const bgmOn = !!(window.state && window.state.settings && window.state.settings.bgmEnabled);
+            const sm = window.SoundManager;
+            const currentSong = sm ? sm.currentSongName : '';
+            const isPlaying = bgmOn && !!currentSong && (
+                (sm && sm.isSynthPlaying) ||
+                (sm && sm.bgmAudio && !sm.bgmAudio.paused) ||
+                bgmOn
+            );
+
+            if (nowPlayingEl) {
+                if (bgmOn && currentSong && sm && typeof sm.getSongDisplayName === 'function') {
+                    nowPlayingEl.textContent = `♪ ${sm.getSongDisplayName(currentSong)}`;
+                } else if (bgmOn && isPlaying) {
+                    nowPlayingEl.textContent = '♪ 再生待機中';
+                } else {
+                    nowPlayingEl.textContent = '♪ 停止中';
+                }
+            }
+
+            if (selectEl && document.activeElement !== selectEl) {
+                if (bgmOn && currentSong && selectEl.value !== currentSong) {
+                    const hasOpt = Array.prototype.some.call(selectEl.options || [], o => o.value === currentSong);
+                    if (hasOpt) selectEl.value = currentSong;
+                }
             }
         }
     };

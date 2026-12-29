@@ -99,7 +99,7 @@
         },
 
         isPostBC: function() {
-            return state.infinityCount >= 1 || state.eternalCount >= 1;
+            return state.infinityCount >= 1 || state.eternalCount >= 1 || (state.crystallizationCount || 0) >= 1;
         },
 
         getUpgradeCostLog: function(u, prefix) {
@@ -139,6 +139,16 @@
             return goal;
         },
 
+        getChallengeMaxLevel: function(ch, targetState) {
+            if (!ch) return 8;
+            const s = targetState || (typeof state !== 'undefined' ? state : (typeof window !== 'undefined' ? window.state : null));
+            const isPostCryst = !!(s && ((s.crystallizationCount || 0) > 0 || (s.totalCrystallizationCount || 0) > 0));
+            if (isPostCryst && ch.postCrystMaxLevel) {
+                return ch.postCrystMaxLevel;
+            }
+            return ch.maxLevel || (ch.goalLogs ? ch.goalLogs.length : 8);
+        },
+
         getTotalCrystalMass: function() {
             if (!state.crystalMass) return 0;
             const g = Number(state.crystalMass.goethite) || 0;
@@ -155,7 +165,9 @@
                     currentLvl = Math.max(currentLvl, 5);
                 }
                 if (chId >= 5 && chId <= 8 && state.crystalMilestones.includes('cryst_mile_8')) {
-                    currentLvl = Math.max(currentLvl, 8);
+                    const ch = (window.GAME_DATA && GAME_DATA.challenges) ? GAME_DATA.challenges.find(c => c.id === chId) : null;
+                    const capLvl = ch ? this.getChallengeMaxLevel(ch) : 8;
+                    currentLvl = Math.max(currentLvl, Math.min(8, capLvl));
                 }
             }
             if (currentLvl === 0) return null;
@@ -227,6 +239,26 @@
                     }
                 }
 
+                // 0. 結晶化の試練 (CT) 挑戦中は最優先で試練目標を表示
+                if (s.activeCrystalTrial && window.GAME_DATA && GAME_DATA.crystalTrials) {
+                    const activeTrial = GAME_DATA.crystalTrials.find(t => t.id === s.activeCrystalTrial);
+                    if (activeTrial) {
+                        const tPts = Decimal.fromValue_noAlloc(s.pointsLog).toNumber();
+                        const tProg = Number.isFinite(tPts) && activeTrial.goalLog > 0
+                            ? Math.min(100, Math.max(0, (tPts / activeTrial.goalLog) * 100))
+                            : 0;
+                        return {
+                            name: `⚔️ 結晶化の試練 CT${activeTrial.id}: ${activeTrial.name}`,
+                            targetName: activeTrial.name,
+                            progress: tProg,
+                            remainingText: `e${activeTrial.goalLog.toLocaleString()} 錆`,
+                            themeColor: "#e74c3c",
+                            rewardPreview: `最大結晶質量Cap +${activeTrial.capBonus}g`,
+                            desc: activeTrial.desc
+                        };
+                    }
+                }
+
                 // 2. 結晶化マイルストーン (CM1〜CM10) の未達成項目
                 if (window.GAME_DATA && GAME_DATA.crystalMilestones) {
                     const nextCM = GAME_DATA.crystalMilestones.find(m => !(s.crystalMilestones && s.crystalMilestones.includes(m.id)));
@@ -238,7 +270,9 @@
                         const reqMass = nextCM.goalMass || nextCM.reqMass || 0;
                         const cRatio = reqCount > 0 ? ((s.crystallizationCount || 0) / reqCount) : 0;
                         const mRatio = reqMass > 0 ? (currentMass / reqMass) : 0;
-                        const progress = Math.min(100, Math.max(cRatio, mRatio) * 100);
+                        const hasRequiredTrial = !nextCM.trialReq || ((s.trialLevels && s.trialLevels[nextCM.trialReq] >= 1) || (Array.isArray(s.trialsCompleted) && s.trialsCompleted.includes(nextCM.trialReq)));
+                        const rawProgress = Math.min(100, Math.max(cRatio, mRatio) * 100);
+                        const progress = hasRequiredTrial ? rawProgress : Math.min(99, rawProgress);
 
                         let remainingText = "";
                         if (reqCount > 0 && reqMass > 0) {
@@ -267,7 +301,7 @@
 
                 // 3. 全CM達成後の最優先目標: 超次元彫刻の完成、または結晶質量50,000g
                 if (window.GAME_DATA && GAME_DATA.sculptures) {
-                    const uncrafted = GAME_DATA.sculptures.find(sc => !(s.craftedSculptures && s.craftedSculptures.includes(sc.id)));
+                    const uncrafted = GAME_DATA.sculptures.find(sc => !(s.unlockedSculptures && s.unlockedSculptures.includes(sc.id)));
                     if (uncrafted) {
                         return {
                             name: `🏛️ 超次元彫刻を彫成せよ: ${uncrafted.name}`,
@@ -308,6 +342,16 @@
                 }
             }
             const postBc = (s.infinityCount >= 1 || s.eternalCount >= 1);
+            if (postBc && !s.isInfinityBroken) {
+                const hasIM50 = s.infinityMilestones && s.infinityMilestones.includes('inf_mile_50');
+                const biCostLog = hasIM50 ? Math.log10(5e5) : 6;
+                if (decGte(s.infinityPointsLog, biCostLog - 1)) {
+                    const biCostLabel = hasIM50 ? "5.00e5 ∞錆" : "1.00e6 ∞錆";
+                    const ipNum = Decimal.fromValue_noAlloc(s.infinityPointsLog).toNumber();
+                    const biProg = Number.isFinite(ipNum) && ipNum > 0 ? Math.min(100, Math.max(0, (ipNum / biCostLog) * 100)) : 0;
+                    return { name: "🌌 無限の限界突破 (Break Infinity)", targetName: "無限の限界突破", progress: biProg, remainingText: biCostLabel, themeColor: "var(--color-infinity)", rewardPreview: "1.80e308 錆の壁を突破し、さらなる高みへ", desc: "∞錆を蓄積して限界突破を実行する。" };
+                }
+            }
             if (postBc && GAME_DATA.infinityMilestones) {
                 const nextIM = GAME_DATA.infinityMilestones.find(m => !(s.infinityMilestones && s.infinityMilestones.includes(m.id)));
                 if (nextIM) {
@@ -321,8 +365,12 @@
             }
             if ((s.infinityCount || 0) > 0 && GAME_DATA.challenges) {
                 let nextCh = null, minLvl = Infinity;
-                GAME_DATA.challenges.forEach(c => { const lvl = (s.challengeLevels && s.challengeLevels[c.id]) || 0; if (lvl < minLvl) { minLvl = lvl; nextCh = c; } });
-                const maxLvl = nextCh.goalLogs.length;
+                GAME_DATA.challenges.forEach(c => {
+                    const lvl = (s.challengeLevels && s.challengeLevels[c.id]) || 0;
+                    const cMax = this.getChallengeMaxLevel(c, s);
+                    if (lvl < cMax && lvl < minLvl) { minLvl = lvl; nextCh = c; }
+                });
+                const maxLvl = nextCh ? this.getChallengeMaxLevel(nextCh, s) : 0;
                 if (nextCh && minLvl < maxLvl) {
                     const targetLvl = minLvl + 1, goalLog = this.getChallengeGoalLog(nextCh.id);
                     const progress = Decimal.fromValue_noAlloc(s.pointsLog).div(goalLog).mul(100).min(100).max(0).toNumber();
@@ -389,6 +437,16 @@
                 B = 0.30 - (R - 100000) * 0.000001;
             }
             B = Math.max(0.01, B);
+
+            const hasCT3 = (state.trialLevels && state.trialLevels[3] >= 1) || (Array.isArray(state.trialsCompleted) && state.trialsCompleted.includes(3));
+            if (hasCT3) {
+                if (R <= 120000) {
+                    B = 1.0 - (1.0 - B) * 0.40;
+                } else {
+                    const bAt120k = 1.0 - (1.0 - 0.28) * 0.40;
+                    B = Math.max(0.01, bAt120k - (R - 120000) * 0.0000025);
+                }
+            }
             
             if (state.achievements.includes('ach_91')) {
                 B = 1.0 - (1.0 - B) * 0.93;
@@ -426,21 +484,21 @@
             // Step 2-2: BC回数に応じた効率減衰を適用
             if (gain.gt(0)) gain = gain.mul(this.getPrestigeEfficiencyFactor());
 
-            // Hematite crystal multiplier effect
+            // Hematite crystal multiplier effect (対数スケーリング化して指数爆発を防止)
             const mH = (state.crystalMass && state.crystalMass.hematite) || 0;
             if (mH > 0 && gain.gt(0)) {
-                let hematiteEffect = mH * 0.1;
+                let hematiteBonusLog = 1.2 * Math.log10(1 + mH);
                 if (state.unlockedStudies && state.unlockedStudies.includes(52)) {
-                    hematiteEffect *= 1.5;
+                    hematiteBonusLog *= 1.5;
                 }
                 if (state.unlockedStudies && state.unlockedStudies.includes(111)) {
-                    hematiteEffect *= 1.2;
+                    hematiteBonusLog *= 1.2;
                 }
                 // CT2 クリア恒久報酬: 赤鉄鉱PP獲得効果 +20%
                 if (state.trialLevels && state.trialLevels[2] >= 1) {
-                    hematiteEffect *= 1.2;
+                    hematiteBonusLog *= 1.2;
                 }
-                gain = gain.mul(1 + hematiteEffect);
+                gain = gain.add(hematiteBonusLog);
             }
 
             // Plate resonance bonus
@@ -481,6 +539,12 @@
                 if (this.hasInfinityMilestone('inf_mile_100')) gain = gain.add(Math.log10(628));
                 const ic10Reward = this.getChallengeReward(10);
                 if (typeof ic10Reward === 'number') gain = gain.add(Math.log10(ic10Reward));
+                // IC 6 Lv. 6-8: IP gain bonus (x100 / x1e4 / x1e6)
+                const lvl6 = (state.challengeLevels && state.challengeLevels[6]) || 0;
+                if (lvl6 >= 6) {
+                    const ipLogs = [2, 4, 6];
+                    gain = gain.add(ipLogs[Math.min(2, lvl6 - 6)]);
+                }
             }
 
             // speed_crunch
@@ -545,27 +609,48 @@
                 gain = gain.add(voidBonus);
             }
 
-            // Hematite crystal multiplier effect
+            // Hematite crystal multiplier effect (対数スケーリング化してIP即爆発を防止)
             const mH = (state.crystalMass && state.crystalMass.hematite) || 0;
             if (mH > 0 && gain.gt(0)) {
-                let hematiteEffect = mH * 0.1;
+                let hematiteBonusLog = 1.2 * Math.log10(1 + mH);
                 if (state.unlockedStudies && state.unlockedStudies.includes(52)) {
-                    hematiteEffect *= 1.5;
+                    hematiteBonusLog *= 1.5;
                 }
                 if (state.unlockedStudies && state.unlockedStudies.includes(111)) {
-                    hematiteEffect *= 1.2;
+                    hematiteBonusLog *= 1.2;
                 }
                 // CT2 クリア恒久報酬: 赤鉄鉱IP獲得効果 +20%
                 if (state.trialLevels && state.trialLevels[2] >= 1) {
-                    hematiteEffect *= 1.2;
+                    hematiteBonusLog *= 1.2;
                 }
-                gain = gain.mul(1 + hematiteEffect);
+                gain = gain.add(hematiteBonusLog);
             }
 
             // Plate resonance bonus
             const plateBonus = (typeof Calc !== 'undefined' && typeof Calc.getResonanceBonus === 'function') ? Calc.getResonanceBonus('plate') : 1.0;
             if (plateBonus > 1 && gain.gt(0)) {
                 gain = gain.mul(plateBonus);
+            }
+
+            // Pre-Crystallization Post-BI IP Pacing Curve (strictly crystCount === 0 && isInfinityBroken && R >= 308.25)
+            // Keeps BI (1e6 IP) -> First Crystallization (e924.75) in the 150-300h (1-2 weeks) target band
+            // Strictly monotonically non-decreasing across R in [308.25, 924.75] for any rawBonus
+            const crystCount = (typeof state !== 'undefined' && state && state.crystallizationCount) || 0;
+            if (crystCount === 0 && state.isInfinityBroken && decGte(state.pointsLog, numberLimitMinusEps)) {
+                const R = state.pointsLog.toNumber();
+                const rawBonus = Math.max(0, gain.toNumber());
+                const bonusTerm = 1.20 + Math.log10(1 + rawBonus) * 0.95;
+                // R <= 924.75 は現行ペーシングを100%維持。古参セーブ(R=e10,000等)の超過分のみ緩やかソフトキャップで暴走(e295 IP)を防止
+                const crystThreshold = 924.75;
+                let linearPart;
+                if (R <= crystThreshold) {
+                    linearPart = Math.max(0, R - NUMBER_LIMIT_LOG) * 0.0302;
+                } else {
+                    const baseAtCryst = (crystThreshold - NUMBER_LIMIT_LOG) * 0.0302;
+                    linearPart = baseAtCryst + Math.pow(R - crystThreshold, 0.35) * 0.45;
+                }
+                const preCrystGain = linearPart + bonusTerm;
+                gain = new Decimal(preCrystGain);
             }
 
             return gain.max(0);
@@ -673,6 +758,12 @@
                     } else if (ic8Reward === 'auto') {
                         sac = sac.add(1.0); // Keep 10x sacrifice multiplier from Lv.4
                     }
+                    // IC 8 Lv. 6-8: Sacrifice mult bonus (x1e4 / x1e8 / x1e15)
+                    const lvl8 = (state.challengeLevels && state.challengeLevels[8]) || 0;
+                    if (lvl8 >= 6) {
+                        const sacLogs = [4, 8, 15];
+                        sac = sac.add(sacLogs[Math.min(2, lvl8 - 6)]);
+                    }
                 }
                 l = l.add(sac); 
                 if (state.infinityUpgrades.includes('dim_sing_8')) {
@@ -696,6 +787,18 @@
                 if (uId === 'ach_scent') l = l.add(state.achievements.length * 0.01); 
                 if (uId === 'rust_chain_2' && id > 0) l = l.add(DecimalCache.log10_1_2.mul(Math.floor(state.dimensions[id-1].bought / 1000)));
                 if (uId === 'pre_boost' && (Date.now() - state.lastPrestigeTime < 60000)) l = l.add(Math.log10(2));
+                if (uId === 'invest_re' && state.dimensions && state.dimensions.length > 0) {
+                    let maxBought = 0;
+                    let minBought = Infinity;
+                    for (let di = 0; di < state.dimensions.length; di++) {
+                        const b = state.dimensions[di].bought || 0;
+                        if (b > maxBought) maxBought = b;
+                        if (b < minBought) minBought = b;
+                    }
+                    if (maxBought > 0 && (state.dimensions[id].bought || 0) === minBought) {
+                        l = l.add(Math.log10(1 + Math.log10(maxBought + 1) * 0.25));
+                    }
+                }
             });
             if (state.upgrades.includes('bi_rust_upg_1')) {
                 l = l.add(Decimal.max(state.pointsLog, DecimalCache.one).log10().mul(1.2));
@@ -768,6 +871,18 @@
                     const mults = [500, 2000, 10000];
                     l = l.add(Math.log10(mults[lvl4 - 6] || 10000));
                 }
+                // IC 7 Lv. 6-8: Global mult (x1e5 / x1e10 / x1e20)
+                const lvl7 = (state.challengeLevels && state.challengeLevels[7]) || 0;
+                if (lvl7 >= 6) {
+                    const gLogs = [5, 10, 20];
+                    l = l.add(gLogs[Math.min(2, lvl7 - 6)]);
+                }
+                // IC 9 Lv. 6-8: T8 mult (id == 7, x1e6 / x1e12 / x1e25)
+                const lvl9 = (state.challengeLevels && state.challengeLevels[9]) || 0;
+                if (lvl9 >= 6 && id === 7) {
+                    const t8Logs = [6, 12, 25];
+                    l = l.add(t8Logs[Math.min(2, lvl9 - 6)]);
+                }
             }
 
             if (state.activeChallenge !== 10 && state.activeChallenge !== 6) {
@@ -815,6 +930,11 @@
                 if (state.achievements.includes('ach_80')) l = l.add(Math.log10(1.3));
                 if (state.isInfinityBroken && state.achievements.includes('ach_83')) l = l.add(Math.log10(1.3));
                 if (state.achievements.includes('ach_88')) l = l.add(Math.log10(1.3));
+                if (state.achievements.includes('ach_89')) l = l.add(Math.log10(1.15));
+                if (state.achievements.includes('ach_ic_downshift')) l = l.add(Math.log10(1.1));
+                if (state.achievements.includes('ach_news_10')) l = l.add(Math.log10(1.05));
+                if (state.achievements.includes('ach_news_30')) l = l.add(Math.log10(1.08));
+                if (state.achievements.includes('ach_news_50')) l = l.add(Math.log10(1.10));
                 if (state.achievements.includes('ach_92')) l = l.add(Math.log10(300.0));
                 if (state.achievements.includes('ach_97')) l = l.add(5.0);
                 if (state.achievements.includes('ach_105')) l = l.add(15.0);
@@ -847,11 +967,11 @@
             }
             let finalL = state.infinityUpgrades.includes('inf_dim_pow') ? l.mul(1.05) : l; 
             if (state.eternalUpgrades.includes('sabi_satori')) finalL = finalL.mul(1.01); 
-            if (state.exhibitionSlots && state.exhibitionSlots.includes('sc_salt_curse')) {
+            if (state.exhibitionSlots && state.exhibitionSlots.includes('sc_salt_curse') && (decGte(state.pointsLog, 20) || this.isPostBC())) {
                 const pMult = (typeof Calc !== 'undefined' && typeof Calc.getSculpturePolishMultiplier === 'function') ? Calc.getSculpturePolishMultiplier('sc_salt_curse') : 1.0;
                 finalL = finalL.sub(2.0 * pMult);
             }
-            if (state.exhibitionSlots && state.exhibitionSlots.includes('sc_void_caliper')) {
+            if (state.exhibitionSlots && state.exhibitionSlots.includes('sc_void_caliper') && (decGte(state.pointsLog, 20) || this.isPostBC())) {
                 finalL = finalL.sub(10.0);
             }
             if (state.exhibitionSlots && state.exhibitionSlots.includes('sc_precision_chisel')) {
@@ -867,35 +987,43 @@
             }
             if (this.isPostBC()) finalL = finalL.add(this.getInfinityMilestoneMultLog());
 
-            if (decGt(state.pointsLog, DecimalCache.limitLog)) {
-                const B = this.getBrakeFactorB(state.pointsLog);
-                finalL = finalL.mul(B);
-            } else if (decGt(state.pointsLog, DecimalCache.twoForty)) {
-                const currentBaseProdLog = Decimal.add(state.dimensions[id].countLog, id === 0 ? 0 : -2);
-                const dragCapFactor = state.prestigeMilestones.includes('pre_rust_240') ? 1.0 : 2.0;
-                const dragCapL = Decimal.sub(state.pointsLog, dragCapFactor).sub(currentBaseProdLog);
-                if (decGt(finalL, dragCapL)) finalL = Decimal.add(dragCapL, Decimal.sub(finalL, dragCapL).mul(0.01));
-                const minL = Decimal.sub(state.pointsLog, DecimalCache.fourteen_five).sub(currentBaseProdLog);
-                if (decLt(finalL, minL)) finalL = minL;
-            }
-
-            // Goethite crystal exponent multiplier effect (RPS)
+            // Goethite crystal multiplier effect (初期〜中盤は凹カーブでRun2/3の停滞を防ぎ、200g超は対数緩和＆ブレーキ前適用)
             const mG = (state.crystalMass && state.crystalMass.goethite) || 0;
             if (mG > 0) {
-                let goethiteExponent = mG * 0.05;
+                let goethiteBonusLog = (mG <= 200)
+                    ? (Math.pow(mG, 0.78) * 0.42)
+                    : (26.15 + 4.0 * Math.log10(1 + (mG - 200) / 50));
                 if (state.unlockedStudies && state.unlockedStudies.includes(51)) {
-                    goethiteExponent *= 1.5;
+                    goethiteBonusLog *= 1.5;
                 }
-                finalL = finalL.add(goethiteExponent);
+                finalL = finalL.add(goethiteBonusLog);
             }
 
-            // Symphony resonance bonus
+            // Symphony resonance bonus (ブレーキBの前に適用し、上限付き対数漸近で暴走を防止)
             const symphonyBonus = (typeof Calc !== 'undefined' && typeof Calc.getResonanceBonus === 'function') ? Calc.getResonanceBonus('symphony') : 1.0;
             if (symphonyBonus > 1) {
                 if (decGt(finalL, DecimalCache.zero)) {
                     finalL = finalL.mul(symphonyBonus);
                 } else {
                     finalL = finalL.add(Math.log10(symphonyBonus));
+                }
+            }
+
+            if (decGt(state.pointsLog, DecimalCache.limitLog)) {
+                const B = this.getBrakeFactorB(state.pointsLog);
+                finalL = finalL.mul(B);
+            } else if (decGt(state.pointsLog, DecimalCache.twoForty) && decGt(state.dimensions[id].countLog, DecimalCache.negInfinity)) {
+                const currentBaseProdLog = Decimal.add(state.dimensions[id].countLog, id === 0 ? 0 : -2);
+                const dragCapFactor = state.prestigeMilestones.includes('pre_rust_240') ? 1.0 : 2.0;
+                const rawDragCapL = Decimal.sub(state.pointsLog, dragCapFactor).sub(currentBaseProdLog);
+                // 倍率が 1x (log10=0) 未満へ潰れて T1〜T7 が 0倍表示になるのを防止
+                const dragCapL = Decimal.max(DecimalCache.zero, rawDragCapL);
+                if (decGt(finalL, dragCapL)) finalL = Decimal.add(dragCapL, Decimal.sub(finalL, dragCapL).mul(0.01));
+                const hasPenaltyDebuff = state.activeChallenge === 2 || state.activeChallenge === 7 ||
+                    (state.exhibitionSlots && (state.exhibitionSlots.includes('sc_salt_curse') || state.exhibitionSlots.includes('sc_void_caliper')));
+                if (!hasPenaltyDebuff) {
+                    const minL = Decimal.max(DecimalCache.zero, Decimal.sub(state.pointsLog, DecimalCache.fourteen_five).sub(currentBaseProdLog));
+                    if (decLt(finalL, minL)) finalL = minL;
                 }
             }
 
@@ -963,42 +1091,100 @@
             const pNum = p.toNumber();
 
             if (trialId === 1) {
-                // CT1: pointsLog > 150 超過分に 0.75乗、pointsLog > 250 超過分に 0.5乗
+                // CT1 (goal=e350): pointsLog > 150 超過分に 0.72乗 (raw ~e1720で達成、e500は<e250)
                 if (pNum <= 150) return p;
-                let res = 150;
-                if (pNum <= 250) {
-                    res += Math.pow(pNum - 150, 0.75);
-                } else {
-                    res += Math.pow(100, 0.75) + Math.pow(pNum - 250, 0.5);
-                }
-                return new Decimal(res);
+                return new Decimal(150 + Math.pow(pNum - 150, 0.72));
             }
 
             if (trialId === 3) {
-                // CT3: pointsLog > 600 超過分に 0.7乗、pointsLog > 1000 超過分に 0.5乗
+                // CT3 (goal=e1400): pointsLog > 600 超過分に 0.705乗 (raw ~e13700で達成、e5000は<e1100)
                 if (pNum <= 600) return p;
-                let res = 600;
-                if (pNum <= 1000) {
-                    res += Math.pow(pNum - 600, 0.7);
-                } else {
-                    res += Math.pow(400, 0.7) + Math.pow(pNum - 1000, 0.5);
-                }
-                return new Decimal(res);
+                return new Decimal(600 + Math.pow(pNum - 600, 0.705));
             }
 
             if (trialId === 4) {
-                // CT4: 対数圧縮 (e600 超過分に 0.7乗、e1200 超過分に 0.5乗)
+                // CT4 (goal=e2200): pointsLog > 600 超過分に 0.73乗 (raw ~e25127で達成、e10000は<e1500)
                 if (pNum <= 600) return p;
-                let res = 600;
-                if (pNum <= 1200) {
-                    res += Math.pow(pNum - 600, 0.7);
-                } else {
-                    res += Math.pow(600, 0.7) + Math.pow(pNum - 1200, 0.5);
-                }
-                return new Decimal(res);
+                return new Decimal(600 + Math.pow(pNum - 600, 0.73));
             }
 
             return p;
+        },
+
+        // 結晶化試練の段階的対数圧縮に対する厳密逆関数 (表示・購入・リセット残高から生対数を復元)
+        invertTrialLogCompression: function(compressedLog, trialId) {
+            if (!trialId) trialId = state.activeCrystalTrial;
+            const c = Decimal.fromValue_noAlloc(compressedLog);
+            if (!trialId) return c;
+            const cNum = c.toNumber();
+            if (!Number.isFinite(cNum)) return c;
+
+            if (trialId === 1) {
+                if (cNum <= 150) return c;
+                return new Decimal(150 + Math.pow(cNum - 150, 1 / 0.72));
+            }
+            if (trialId === 3) {
+                if (cNum <= 600) return c;
+                return new Decimal(600 + Math.pow(cNum - 600, 1 / 0.705));
+            }
+            if (trialId === 4) {
+                if (cNum <= 600) return c;
+                return new Decimal(600 + Math.pow(cNum - 600, 1 / 0.73));
+            }
+            return c;
+        },
+
+        // 購入・リセット等で state.pointsLog を変更した直後に state.trialRawPointsLog を同期
+        syncTrialRawPoints: function() {
+            if (typeof state === 'undefined' || !state) return;
+            if (state.activeCrystalTrial) {
+                state.trialRawPointsLog = this.invertTrialLogCompression(state.pointsLog, state.activeCrystalTrial);
+            } else {
+                state.trialRawPointsLog = null;
+            }
+        },
+
+        // 結晶化試練中の生レート (rawRateLog/s) を現在の圧縮座標での実効1秒増加量 (log10) に変換
+        // rawP - rawRateLog > 8 の領域では float64 の桁落ちで subLog が -Infinity (0.00) になるのを防ぐため解析微分を用いる
+        getTrialCompressedRateLog: function(rawRateLog, trialId) {
+            if (!trialId) trialId = (typeof state !== 'undefined' && state) ? state.activeCrystalTrial : null;
+            const r = Decimal.fromValue_noAlloc(rawRateLog);
+            if (!trialId || !decGt(r, DecimalCache.negInfinity)) return r;
+
+            const rawP = (state.trialRawPointsLog !== undefined && state.trialRawPointsLog !== null)
+                ? Decimal.fromValue_noAlloc(state.trialRawPointsLog)
+                : this.invertTrialLogCompression(state.pointsLog, trialId);
+            const rawPNum = rawP.toNumber();
+            const rNum = r.toNumber();
+            if (!Number.isFinite(rNum)) return DecimalCache.negInfinity;
+
+            // CT2 など恒等変換の試練はそのまま返す
+            const params = trialId === 1 ? { base: 150, p: 0.72 }
+                : (trialId === 3 ? { base: 600, p: 0.705 }
+                : (trialId === 4 ? { base: 600, p: 0.73 } : null));
+            if (!params) return r;
+
+            // 現在の蓄積がほとんどない、またはレートの方が十分大きい場合は直接圧縮値を使用
+            if (!Number.isFinite(rawPNum) || rawPNum - rNum <= 8) {
+                const nextRawP = addLog(rawP, r);
+                const nextCompressed = this.applyTrialLogCompression(nextRawP, trialId);
+                const curCompressed = this.applyTrialLogCompression(rawP, trialId);
+                if (decGt(nextCompressed, curCompressed)) {
+                    const diff = subLog(nextCompressed, curCompressed);
+                    if (decGt(diff, DecimalCache.negInfinity)) return diff;
+                }
+            }
+
+            // 桁落ち防止用の解析1次近似:
+            // f(x) = base + (x - base)^p, f'(x) = p * (x - base)^(p - 1)
+            // log10(10^f(rawP + eps/ln10) - 10^f(rawP)) ≈ f(rawP) + log10(f'(rawP)) + (r - rawP)
+            if (rawPNum <= params.base) {
+                return r;
+            }
+            const curCompNum = params.base + Math.pow(rawPNum - params.base, params.p);
+            const deriv = params.p * Math.pow(rawPNum - params.base, params.p - 1);
+            if (deriv <= 0 || !Number.isFinite(deriv)) return DecimalCache.negInfinity;
+            return new Decimal(curCompNum + Math.log10(deriv) + (rNum - rawPNum));
         },
 
         // 彫刻展示スロットの常時自動同期
@@ -1037,6 +1223,7 @@
                 const u = GAME_DATA.upgrades.find(x => x.id === uId);
                 if (u?.type === 'click') l = l.add(Math.log10(u.effect));
                 if (u?.type === 'click_total') l = l.add(Math.log10(1 + state.totalClicks / 1000));
+                if (uId === 'click_combo') l = l.add(Math.log10(1 + Math.sqrt(state.totalClicks || 0) * 0.2));
             });
             state.infinityUpgrades.forEach(uId => {
                 const u = GAME_DATA.infinityUpgrades.find(x => x.id === uId);
@@ -1046,6 +1233,7 @@
             if (state.achievements.includes('click_1m')) l = l.add(2.0);
             if (state.achievements.includes('ach_90')) l = l.add(2.0);
             if (state.achievements.includes('ach_93')) l = l.add(2.0);
+            if (state.achievements.includes('ach_news_100')) l = l.add(Math.log10(1.25));
             if (state.infinityUpgrades.includes('inf_click_echo')) {
                 l = l.add(state.prestigeMilestones.length * 0.5);
                 const d1Bought = (state.dimensions && state.dimensions[0]) ? state.dimensions[0].bought : 0;
@@ -1129,22 +1317,103 @@
                 }
             }
 
+            // 限界突破後のクリック/自動クリックが1発で段階ソフトキャップやCT上限を貫通しないよう保護
+            // (1周目は pointsLog > 308.25 のみ適用して inf_click_echo 等のPre-BI立ち上げ挙動を完全維持)
+            if (state.isInfinityBroken && decGt(l, DecimalCache.limitLog) && (crystCount >= 1 || decGt(state.pointsLog, DecimalCache.limitLog))) {
+                l = this.applyPreCrystRustRateSoftcap(l);
+            }
+            if (crystCount >= 1 && !state.activeCrystalTrial) {
+                l = this.applySmoothRustSoftcap(l);
+            }
+
             return l;
+        },
+
+        getRawAutoClickRate: function() {
+            if (typeof state === 'undefined' || !state) return 0;
+            let clicksPerSec = 0;
+            if (state.eternalUpgrades && state.eternalUpgrades.includes('et_auto_p')) clicksPerSec += 10;
+            if (state.exhibitionSlots && state.exhibitionSlots.includes('sc_scraper')) {
+                const pMult = (typeof this.getSculpturePolishMultiplier === 'function') ? this.getSculpturePolishMultiplier('sc_scraper') : 1.0;
+                clicksPerSec += (1 * pMult);
+            }
+            if (state.exhibitionSlots && state.exhibitionSlots.includes('sc_precision_chisel')) {
+                const pMult = (typeof this.getSculpturePolishMultiplier === 'function') ? this.getSculpturePolishMultiplier('sc_precision_chisel') : 1.0;
+                clicksPerSec += (9 * pMult);
+            }
+            if (typeof this.hasExhibitionSynergy === 'function' && this.hasExhibitionSynergy('master_workshop')) {
+                clicksPerSec *= 2;
+            }
+            return clicksPerSec;
+        },
+
+        getAutoClickRate: function() {
+            if (typeof state === 'undefined' || !state) return 0;
+            if (state.autobuyers && state.autobuyers.autoClick === false) return 0;
+            return this.getRawAutoClickRate();
+        },
+
+        getAutoClickRPSLog: function() {
+            const rate = this.getAutoClickRate();
+            if (rate <= 0) return DecimalCache.negInfinity;
+            return this.getClickPowerLog().add(Math.log10(rate));
         },
 
         getRustSoftcapLimit: function() {
             const crystCount = (typeof state !== 'undefined' && state && state.crystallizationCount) || 0;
             if (crystCount === 0) return 10000.0;
-            return 10000.0 + Math.min(40000.0, crystCount * 2500.0);
+            const hasCT1 = (state.trialLevels && state.trialLevels[1] >= 1) || (Array.isArray(state.trialsCompleted) && state.trialsCompleted.includes(1));
+            const hasCT2 = (state.trialLevels && state.trialLevels[2] >= 1) || (Array.isArray(state.trialsCompleted) && state.trialsCompleted.includes(2));
+            const hasCT3 = (state.trialLevels && state.trialLevels[3] >= 1) || (Array.isArray(state.trialsCompleted) && state.trialsCompleted.includes(3));
+            const hasCT4 = (state.trialLevels && state.trialLevels[4] >= 1) || (Array.isArray(state.trialsCompleted) && state.trialsCompleted.includes(4));
+            let baseLimit;
+            if (hasCT4) {
+                // CT4 制覇後: 150,000 を基準に結晶化回数・総結晶質量・Study 99 で緩やかに拡張 (上限 500,000)
+                const m = state.crystalMass || {};
+                const totalMass = (m.goethite || 0) + (m.hematite || 0) + (m.magnetite || 0);
+                const hasStudy99 = state.unlockedStudies && state.unlockedStudies.includes(99);
+                const bonus = Math.log10(1 + crystCount) * 60000.0 + Math.log10(1 + totalMass) * 45000.0 + (hasStudy99 ? 80000.0 : 0.0);
+                baseLimit = 150000.0 + Math.min(350000.0, bonus);
+            } else if (hasCT3) {
+                baseLimit = 120000.0; // Phase 10 (目標 e50,000〜e150,000)
+            } else if (hasCT2) {
+                baseLimit = 45000.0;  // Phase 9 (目標 e8,000〜e50,000 / ee4突破)
+            } else if (hasCT1) {
+                baseLimit = 7600.0;   // Phase 8 (目標 e3,000〜e8,000、滑らか漸近で上限e8,000厳守)
+            } else {
+                baseLimit = 2800.0;   // Phase 7 (CT1未クリア: 仕様 <= e3,000 厳守)
+            }
+            // 結晶化の試練中は対数圧縮前の生パワー計算を妨げないよう必要生上限を保証
+            if (state.activeCrystalTrial) {
+                const trialRawCaps = { 1: 5000.0, 2: 10000.0, 3: 30000.0, 4: 60000.0 };
+                const reqCap = trialRawCaps[state.activeCrystalTrial] || 0;
+                if (reqCap > baseLimit) return reqCap;
+            }
+            return baseLimit;
         },
 
         getRustSoftcapFactor: function(pointsLog) {
             if (!pointsLog && pointsLog !== 0) return 1.0;
             const p = (pointsLog instanceof Decimal) ? pointsLog.toNumber() : (Number(pointsLog) || 0);
             const limit = this.getRustSoftcapLimit();
-            if (p <= limit) return 1.0;
-            const delta = p - limit;
-            return 1.0 / (1.0 + delta * 100.0);
+            const start = limit * 0.80;
+            if (p <= start) return 1.0;
+            const span = Math.max(100.0, limit * 0.20);
+            const x = (p - start) / span;
+            return 1.0 / Math.pow(1.0 + x * 0.85, 2);
+        },
+
+        // C1連続・単調増加の滑らかソフトキャップ (全CT段階共通: 垂直壁ドンと過度なRPS急落を防止)
+        applySmoothRustSoftcap: function(rateLog) {
+            const r = (rateLog instanceof Decimal) ? rateLog.toNumber() : Number(rateLog);
+            if (!Number.isFinite(r)) return rateLog;
+            const limit = (typeof this.getRustSoftcapLimit === 'function') ? this.getRustSoftcapLimit() : 10000.0;
+            const start = limit * 0.80;
+            if (r <= start) return rateLog;
+            const span = Math.max(100.0, limit * 0.20);
+            const x = (r - start) / span;
+            const compressed = start + span * (x / (1.0 + x * 0.85)) + Math.log10(1.0 + x) * 10.0;
+            return (rateLog instanceof Decimal) ? new Decimal(compressed) : compressed;
         },
 
         applyRustSoftcap: function(logVal) {
@@ -1152,8 +1421,146 @@
             return logVal;
         },
 
+        // Post-BI Rust Rate Softcap (段階緩和型):
+        // - 1周目 (crystCount === 0): 現行のPre-Crystソフトキャップを100%維持
+        // - 2周目 (cryst === 1): ~1日 / 3周目 (cryst === 2): ~12h / 4周目 (cryst === 3): <3h / 5周目 (cryst === 4): <1h
+        // - 20周目以降 (cryst >= 20): ソフトキャップ完全解除（数分〜数秒の高速周回が可能）
+        applyPreCrystRustRateSoftcap: function(rateLog) {
+            if (!state || !state.isInfinityBroken || state.activeCrystalTrial) return rateLog;
+            const crystCount = (typeof state !== 'undefined' && state && state.crystallizationCount) || 0;
+            if (crystCount >= 20) return rateLog;
+            const r = (rateLog instanceof Decimal) ? rateLog.toNumber() : Number(rateLog);
+            if (!Number.isFinite(r) || r <= NUMBER_LIMIT_LOG) return rateLog;
+            const ipLog = (state.infinityPointsLog && decGt(state.infinityPointsLog, DecimalCache.zero))
+                ? state.infinityPointsLog.toNumber()
+                : 0;
+
+            let wall;
+            let excessPow = 0.52;
+            let excessMul = 1.5;
+            if (crystCount === 0) {
+                // 1周目聖域: 一切変更なし
+                wall = NUMBER_LIMIT_LOG + Math.min(ipLog, 6.0) * 4.5 + Math.max(0, ipLog - 6.0) * 30.0;
+            } else {
+                // 結晶化回数＋格子研究数に応じた段階的緩和
+                const studyCount = Array.isArray(state.unlockedStudies) ? state.unlockedStudies.length : 0;
+                const studyBoost = Math.min(2.5, studyCount * 0.08);
+                let slopePerIp;
+                let flatBonus;
+                const mG = (state.crystalMass && state.crystalMass.goethite) || 0;
+                let goethiteWallBoost = 0;
+                if (crystCount === 1) {
+                    // 2周目目標: ~1日 (18〜26h)
+                    slopePerIp = 54.0 + studyBoost * 2.0;
+                    flatBonus = 50.0;
+                    excessPow = 0.56;
+                    goethiteWallBoost = Math.max(0, mG - 20.0) * 35.0;
+                } else if (crystCount === 2) {
+                    // 3周目目標: 3〜8h
+                    slopePerIp = 62.0 + studyBoost * 2.5;
+                    flatBonus = 65.0;
+                    excessPow = 0.58;
+                    goethiteWallBoost = Math.max(0, mG - 20.0) * 18.0;
+                } else if (crystCount === 3) {
+                    // 4周目目標: 15〜60m / sim_step3 Run 3 (3〜8h)
+                    slopePerIp = 68.0 + studyBoost * 4.0;
+                    flatBonus = 78.0;
+                    excessPow = 0.61;
+                    excessMul = 1.45;
+                    goethiteWallBoost = Math.max(0, mG - 20.0) * 16.0;
+                } else if (crystCount === 4) {
+                    // 5周目目標: 10〜40m / sim_step3 Run 4 (15〜60m)
+                    slopePerIp = 115.0 + studyBoost * 7.0;
+                    flatBonus = 215.0;
+                    excessPow = 0.75;
+                    excessMul = 1.5;
+                    goethiteWallBoost = Math.max(0, mG - 90.0) * 18.0;
+                } else {
+                    // 6〜19周目: 指数的に高速化し、20周目で完全解除へ滑らかに接続
+                    const k = crystCount - 4; // 1..15
+                    slopePerIp = 160.0 * Math.pow(1.25, k) + studyBoost * 12.0;
+                    flatBonus = 340.0 + k * 80.0;
+                    excessPow = Math.min(0.95, 0.82 + k * 0.02);
+                    excessMul = 1.8 + k * 0.2;
+                }
+                wall = NUMBER_LIMIT_LOG + Math.min(ipLog, 6.0) * 5.5 + Math.max(0, ipLog - 6.0) * slopePerIp + flatBonus + goethiteWallBoost;
+            }
+            if (r <= wall) return rateLog;
+            const excess = r - wall;
+            const compressed = wall + (Math.pow(1 + excess, excessPow) - 1) * excessMul;
+            return (rateLog instanceof Decimal) ? new Decimal(compressed) : compressed;
+        },
+
+        // 実効Rust生産レート (対数・Decimal):
+        // 試練制約(CT3: T5生産 / isDimensionActive)、ソフトキャップ(getRustSoftcapLimit/Factor)、
+        // 結晶化前BI後ソフトキャップ(applyPreCrystRustRateSoftcap)を全て反映した単一ソース
+        getEffectiveRawRustRateLog: function() {
+            if (typeof state === 'undefined' || !state || !state.dimensions) {
+                return DecimalCache.negInfinity;
+            }
+            const rustProducerId = (state.activeCrystalTrial === 3) ? 4 : 0;
+            const canProduceRust = (typeof this.isDimensionActive === 'function')
+                ? this.isDimensionActive(rustProducerId)
+                : true;
+            const producer = state.dimensions[rustProducerId];
+            if (!canProduceRust || !producer || !decGt(producer.countLog, DecimalCache.negInfinity)) {
+                return DecimalCache.negInfinity;
+            }
+
+            const multLog = (typeof gameLogic !== 'undefined' && typeof gameLogic.getDimMultLog === 'function')
+                ? gameLogic.getDimMultLog(rustProducerId)
+                : this.getDimMultLog(rustProducerId);
+            const rawProdRateLog = Decimal.add(producer.countLog, Math.log10(producer.baseProduction || 1)).add(multLog);
+
+            let effRateLog = (rawProdRateLog instanceof Decimal) ? rawProdRateLog.toNumber() : Number(rawProdRateLog);
+
+            if (!Number.isFinite(effRateLog)) {
+                // 超巨大Decimal(layer>=2等)がtoNumber()でInfinityになる場合は0に落とさずDecimalのまま返す
+                if (rawProdRateLog instanceof Decimal && isFinite(rawProdRateLog.mag) && !isNaN(rawProdRateLog.mag) && rawProdRateLog.sign > 0) {
+                    return rawProdRateLog;
+                }
+                return DecimalCache.negInfinity;
+            }
+
+            effRateLog = this.applySmoothRustSoftcap(effRateLog);
+
+            if (typeof this.applyPreCrystRustRateSoftcap === 'function') {
+                effRateLog = this.applyPreCrystRustRateSoftcap(effRateLog);
+            }
+
+            return (effRateLog instanceof Decimal) ? effRateLog : new Decimal(effRateLog);
+        },
+
+        // UI表示用の実効RPS (対数・Decimal):
+        // debugSpeed === 0、未限界突破キャップ、結晶化試練の対数圧縮(1秒間の実増加量)まで反映
+        getEffectiveRustPerSecLog: function() {
+            if (typeof window !== 'undefined' && window.debugSpeed === 0) {
+                return DecimalCache.negInfinity;
+            }
+            if (typeof state === 'undefined' || !state) {
+                return DecimalCache.negInfinity;
+            }
+            if (!state.isInfinityBroken && decGte(state.pointsLog, NUMBER_LIMIT_LOG)) {
+                return DecimalCache.negInfinity;
+            }
+
+            const effRateLog = this.getEffectiveRawRustRateLog();
+            if (!decGt(effRateLog, DecimalCache.negInfinity)) {
+                return DecimalCache.negInfinity;
+            }
+
+            const trialId = state.activeCrystalTrial || null;
+            if (trialId && typeof this.getTrialCompressedRateLog === 'function') {
+                return this.getTrialCompressedRateLog(effRateLog, trialId);
+            }
+
+            return effRateLog;
+        },
+
         calculateOfflineProgress: function(offlineSeconds) {
-            const sec = Math.max(0, offlineSeconds || 0);
+            const rawSec = Math.max(0, offlineSeconds || 0);
+            const autoRefineMult = (typeof state !== 'undefined' && state && state.upgrades && state.upgrades.includes('auto_refine')) ? 1.15 : 1.0;
+            const sec = rawSec * autoRefineMult;
             const summary = {
                 rustGainedLog: new Decimal(-Infinity),
                 ppGainedLog: new Decimal(-Infinity),
@@ -1167,32 +1574,45 @@
             }
 
             // 1. RPS & Rust Gain (if un-crunched)
-            if (state.dimensions && state.dimensions[0] && decGt(state.dimensions[0].countLog, -Infinity)) {
-                const countLog = state.dimensions[0].countLog;
-                const baseProdLog = Math.log10(state.dimensions[0].baseProduction || 1);
+            const trialId = state.activeCrystalTrial || null;
+            const rustProducerId = (trialId === 3) ? 4 : 0;
+            const canProduceRust = (typeof this.isDimensionActive === 'function')
+                ? this.isDimensionActive(rustProducerId)
+                : true;
+
+            if (canProduceRust && state.dimensions && state.dimensions[rustProducerId] && decGt(state.dimensions[rustProducerId].countLog, -Infinity)) {
+                const countLog = state.dimensions[rustProducerId].countLog;
+                const baseProdLog = Math.log10(state.dimensions[rustProducerId].baseProduction || 1);
                 const multLog = (typeof gameLogic !== 'undefined' && typeof gameLogic.getDimMultLog === 'function')
-                    ? gameLogic.getDimMultLog(0)
-                    : (typeof this.getDimMultLog === 'function' ? this.getDimMultLog(0) : new Decimal(0));
+                    ? gameLogic.getDimMultLog(rustProducerId)
+                    : (typeof this.getDimMultLog === 'function' ? this.getDimMultLog(rustProducerId) : new Decimal(0));
                 let rawRateLog = Decimal.add(countLog, baseProdLog).add(multLog);
 
-                const softcapLimit = (typeof this.getRustSoftcapLimit === 'function') ? this.getRustSoftcapLimit() : 10000.0;
-                const curP = state.pointsLog ? (state.pointsLog.toNumber ? state.pointsLog.toNumber() : Number(state.pointsLog)) : 0;
-                const softcapFactor = (typeof this.getRustSoftcapFactor === 'function') ? this.getRustSoftcapFactor(state.pointsLog) : 1.0;
+                let effRateLog = this.applySmoothRustSoftcap(rawRateLog);
 
-                let effRateLog = rawRateLog;
-                if (curP >= softcapLimit || decGt(rawRateLog, softcapLimit)) {
-                    if (decGt(rawRateLog, softcapLimit)) {
-                        const excessRate = rawRateLog.sub(softcapLimit).toNumber();
-                        effRateLog = new Decimal(softcapLimit + Math.log10(1.0 + Math.max(0, excessRate) * softcapFactor * 0.01));
-                    } else {
-                        effRateLog = effRateLog.add(Math.log10(softcapFactor));
-                    }
+                if (typeof this.applyPreCrystRustRateSoftcap === 'function') {
+                    effRateLog = this.applyPreCrystRustRateSoftcap(effRateLog);
                 }
 
                 if (decGt(effRateLog, -Infinity)) {
                     const rustGainLog = effRateLog.add(Math.log10(sec));
-                    summary.rustGainedLog = rustGainLog;
-                    state.pointsLog = addLog(state.pointsLog, rustGainLog);
+                    if (trialId) {
+                        const prevPointsLog = Decimal.fromValue_noAlloc(state.pointsLog);
+                        if (state.trialRawPointsLog === undefined || state.trialRawPointsLog === null) {
+                            state.trialRawPointsLog = (typeof this.invertTrialLogCompression === 'function')
+                                ? this.invertTrialLogCompression(state.pointsLog, trialId)
+                                : Decimal.fromValue_noAlloc(state.pointsLog);
+                        }
+                        state.trialRawPointsLog = addLog(state.trialRawPointsLog, rustGainLog);
+                        const compressedPoints = (typeof this.applyTrialLogCompression === 'function')
+                            ? this.applyTrialLogCompression(state.trialRawPointsLog, trialId)
+                            : state.trialRawPointsLog;
+                        state.pointsLog = compressedPoints;
+                        summary.rustGainedLog = decGt(compressedPoints, prevPointsLog) ? subLog(compressedPoints, prevPointsLog) : DecimalCache.negInfinity;
+                    } else {
+                        summary.rustGainedLog = rustGainLog;
+                        state.pointsLog = addLog(state.pointsLog, rustGainLog);
+                    }
                     if (!state.isInfinityBroken && decGte(state.pointsLog, NUMBER_LIMIT_LOG)) {
                         state.pointsLog = new Decimal(NUMBER_LIMIT_LOG);
                     }
@@ -1347,8 +1767,14 @@
                         if (fitH > bestFitness) { bestFitness = fitH; bestPhase = 'hematite'; }
                         if (fitM > bestFitness) { bestFitness = fitM; bestPhase = 'magnetite'; }
 
-                        state.crystalMass[bestPhase] = (state.crystalMass[bestPhase] || 0) + converted;
-                        summary.massGained += converted;
+                        const cap = state.crystalMassCap !== undefined ? state.crystalMassCap : 200.0;
+                        const curTotal = (state.crystalMass.goethite || 0) + (state.crystalMass.hematite || 0) + (state.crystalMass.magnetite || 0) + (state.crystalMass.akaganeite || 0);
+                        const addMass = Math.min(converted, Math.max(0, cap - curTotal));
+                        if (addMass > 0) {
+                            state.crystalMass[bestPhase] = (state.crystalMass[bestPhase] || 0) + addMass;
+                            summary.massGained += addMass;
+                        }
+                        state.reactorEverRipened = true;
                     }
                 }
 
@@ -1365,11 +1791,12 @@
                     : ((typeof Calc !== 'undefined' && typeof Calc.getSaturationThreshold === 'function') ? Calc.getSaturationThreshold() : 10.0);
                 const maxSolute = threshold * 2.0;
 
-                // 粗結晶（rawCrystallon）の溶解: 毎秒 1.0g
+                // 粗結晶（rawCrystallon）の溶解: 毎秒 1.0g (maxSolute を超えて虚無へ溶かさないよう空き容量で制限)
                 const raw = state.rawCrystallon || 0;
                 const dissolveRate = 1.0;
                 const maxToDissolve = dissolveRate * sec;
-                const dissolved = Math.min(raw, maxToDissolve);
+                const soluteRoom = Math.max(0, maxSolute - state.reactorDissolvedSolute);
+                const dissolved = Math.min(raw, maxToDissolve, soluteRoom);
 
                 if (dissolved > 0) {
                     state.rawCrystallon = Math.max(0, raw - dissolved);
@@ -1381,7 +1808,7 @@
                 sigma = Math.min(200.0, Math.max(0.0, sigma));
                 state.reactorSupersaturation = sigma;
 
-                // sigma >= 150.0% に達した場合、自発核生成により溶解質の 30% を結晶質量へ安全に析出
+                // sigma >= 150.0% に達した場合、自発核生成により溶解質の 30% を結晶質量へ安全に析出 (上限到達時は溶質を破壊せず停止)
                 while (state.reactorSupersaturation >= 150.0 && state.reactorDissolvedSolute > 0) {
                     const autoConvertAmount = state.reactorDissolvedSolute * 0.30;
                     if (autoConvertAmount <= 0.0001) break;
@@ -1396,8 +1823,10 @@
                         deposited = autoConvertAmount;
                         state.crystalMass.goethite = (state.crystalMass.goethite || 0) + deposited;
                     }
+                    if (deposited <= 0.0001) break;
                     summary.massGained += deposited;
-                    state.reactorDissolvedSolute = Math.max(0, state.reactorDissolvedSolute - autoConvertAmount);
+                    const consumedSolute = Math.min(autoConvertAmount, deposited);
+                    state.reactorDissolvedSolute = Math.max(0, state.reactorDissolvedSolute - consumedSolute);
 
                     sigma = (state.reactorDissolvedSolute / threshold) * 100.0;
                     sigma = Math.min(200.0, Math.max(0.0, sigma));

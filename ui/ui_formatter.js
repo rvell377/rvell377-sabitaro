@@ -16,13 +16,32 @@
     };
 
     /**
+     * 英語 Short Scale (Standard) の接尾辞を tier (0..999, 10^0 .. 10^2997) に対して生成
+     * tier >= 1000 は null を返し Scientific へフォールバック
+     */
+    const STANDARD_BASE = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No"];
+    const STANDARD_ONES = ["", "U", "D", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No"];
+    const STANDARD_TENS = ["", "Dc", "Vg", "Tg", "Qag", "Qig", "Sxg", "Spg", "Ocg", "Nog"];
+    const STANDARD_HUNDREDS = ["", "Ce", "Du", "Tc", "Qac", "Qic", "Sxc", "Spc", "Occ", "Noc"];
+
+    const getStandardSuffix = (tier) => {
+        if (!Number.isInteger(tier) || tier < 0 || tier > 999) return null;
+        if (tier < STANDARD_BASE.length) return STANDARD_BASE[tier];
+        const n = tier - 1; // tier 11 (10^33) => n = 10 => Dc
+        const o = n % 10;
+        const t = Math.floor(n / 10) % 10;
+        const h = Math.floor(n / 100) % 10;
+        return STANDARD_ONES[o] + STANDARD_TENS[t] + STANDARD_HUNDREDS[h];
+    };
+
+    /**
      * Decimalオブジェクトのフォーマット (v0.1.2 刷新版)
      */
     const formatDecimal = (d, stateNotation = "Scientific") => {
         try {
             if (!(d instanceof Decimal)) d = Decimal.fromValue_noAlloc(d);
             
-            if (d.sign === 0 || d.layer < 0 || (d.layer === 0 && d.mag < 1e-12)) return "0.00";
+            if (d.sign === 0 || (d.layer === 0 && d.mag === 0)) return "0.00";
             if (!isFinite(d.mag) || !isFinite(d.layer)) {
                 if (isNaN(d.mag) || isNaN(d.layer)) return "NaN";
                 return (d.sign < 0 ? "-" : "") + "Infinity";
@@ -36,6 +55,14 @@
 
             const lDec = d.log10();
             const l = lDec.toNumber();
+            if (!Number.isFinite(l)) return "0.00";
+            if (l < -2) {
+                const eNeg = Math.floor(l + 1e-12);
+                const mNeg = Math.pow(10, l - eNeg);
+                let resM = mNeg, resE = eNeg;
+                if (resM >= 9.995) { resM = 1; resE++; }
+                return resM.toFixed(2) + 'e' + resE;
+            }
             if (l < 3) return (d.toNumber() + 1e-9).toFixed(2);
 
             const e = Math.floor(l + 1e-12);
@@ -51,19 +78,20 @@
                 if (resM >= 999.95) { resM = 1; resE += 3; }
                 return resM.toFixed(2) + 'e' + resE.toLocaleString();
             } else if (stateNotation === "Standard") {
-                const abbreviations = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc", "Ud", "Dd", "Td", "Qad", "Qid", "Sxd", "Spd", "Ocd", "Nod", "Vg"];
-                const index = Math.floor(e / 3);
-                if (index < abbreviations.length && index >= 0) {
-                    let resE = index * 3, resM = Math.pow(10, l - resE);
-                    if (resM >= 999.95) { 
-                        resM = 1; 
-                        if (index + 1 < abbreviations.length) return "1.00" + abbreviations[index + 1];
-                    }
-                    return resM.toFixed(2) + abbreviations[index];
+                let index = Math.floor(e / 3);
+                let resE = index * 3;
+                let resM = Math.pow(10, l - resE);
+                if (resM >= 999.95) {
+                    resM = 1;
+                    index++;
                 }
-                let resM = m, resE = e;
-                if (resM >= 9.995) { resM = 1; resE++; }
-                return resM.toFixed(2) + 'e' + resE.toLocaleString();
+                const suffix = getStandardSuffix(index);
+                if (suffix !== null) {
+                    return resM.toFixed(2) + suffix;
+                }
+                let sciM = m, sciE = e;
+                if (sciM >= 9.995) { sciM = 1; sciE++; }
+                return sciM.toFixed(2) + 'e' + sciE.toLocaleString();
             }
             return m.toFixed(2) + 'e' + e.toLocaleString();
         } catch (e) {
@@ -98,4 +126,5 @@
     window.formatTime = formatTime;
     window.formatX = formatX;
     window.formatGain = formatGain;
+    window.getStandardSuffix = getStandardSuffix;
 })(window);

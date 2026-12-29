@@ -56,10 +56,14 @@
                 return;
             }
 
-            // Rebuild the sub-nav contents if the number of visible buttons or active tab changed
-            const visibleTabIds = visibleBtns.map(btn => btn.getAttribute('data-cryst-tab') || btn.getAttribute('data-tab')).join(',');
+            // Rebuild the sub-nav contents if the number of visible buttons, locked states, or active tab changed
+            const visibleTabIds = visibleBtns.map(btn => {
+                const tabId = btn.getAttribute('data-cryst-tab') || btn.getAttribute('data-tab');
+                const lockedFlag = btn.classList.contains('locked') ? 'L' : 'U';
+                return `${tabId}:${lockedFlag}`;
+            }).join(',');
             const currentTabId = activeGroup === 'crystallization' ? (state.crystallizationSubTab || 'reactor') : currentTab;
-            const stateKey = `${visibleTabIds}:${currentTabId}`;
+            const stateKey = `${visibleTabIds}|${currentTabId}`;
 
             if (this._lastMobileSubNavStateKey === stateKey) {
                 // If nothing changed, just make sure it's visible
@@ -82,6 +86,9 @@
                 if (isActive) {
                     btn.classList.add('active');
                 }
+                if (desktopBtn.classList.contains('locked')) {
+                    btn.classList.add('locked');
+                }
                 btn.textContent = label;
                 btn.onclick = (e) => {
                     e.stopPropagation();
@@ -96,23 +103,40 @@
         setupHoldOrConfirm: function(btn, action, confirmMsg) {
             if (!btn) return;
 
-            // 1. Classic desktop behavior
+            const getState = () => (window.state || (typeof state !== 'undefined' ? state : null));
+            const isHoldRequired = () => {
+                const s = getState();
+                return (s && s.settings && s.settings.holdToConfirmReset === false) ? false : true;
+            };
+
+            // 1. Desktop confirm OR Mobile one-tap (when holdToConfirmReset === false)
             addEv(btn, 'click', () => {
-                if (state.uiMode === 'mobile') return;
+                const s = getState();
+                if (btn.disabled) return;
+                if (s && s.uiMode === 'mobile') {
+                    if (!isHoldRequired()) {
+                        if (window.SoundManager) SoundManager.play('click');
+                        action();
+                    }
+                    return;
+                }
                 if (window.SoundManager) SoundManager.play('click');
                 if (confirm(confirmMsg)) {
                     action();
                 }
             });
 
-            // 2. Mobile hold-to-confirm behavior
+            // 2. Mobile hold-to-confirm behavior (when holdToConfirmReset !== false)
             let holdTimer = null;
             let startTimestamp = null;
             const holdDuration = 1000; // 1 second
             let isHolding = false;
 
             const startHold = (e) => {
-                if (state.uiMode !== 'mobile') return;
+                const s = getState();
+                if (isHolding) return;
+                if (!s || s.uiMode !== 'mobile') return;
+                if (!isHoldRequired()) return;
                 if (btn.disabled) return;
 
                 isHolding = true;
@@ -173,7 +197,7 @@
             };
 
             addEv(btn, 'mousedown', startHold);
-            addEv(btn, 'touchstart', startHold);
+            if (btn) btn.addEventListener('touchstart', startHold, { passive: false });
             addEv(btn, 'mouseup', cancelHold);
             addEv(btn, 'touchend', cancelHold);
             addEv(btn, 'touchcancel', cancelHold);

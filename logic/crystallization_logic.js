@@ -86,15 +86,24 @@
             const hasStudy92 = state.unlockedStudies && state.unlockedStudies.includes(92);
             let slots = 1 + (hasStudy1 ? 1 : 0) + (hasStudy92 ? 1 : 0);
             if (state.crystalMilestones) {
+                if (state.crystalMilestones.includes('cryst_mile_6')) {
+                    slots += 1;
+                }
                 if (state.crystalMilestones.includes('cryst_mile_10')) {
                     slots = 4;
                 } else if (state.crystalMilestones.includes('cryst_mile_8')) {
-                    slots = Math.max(slots, 3);
-                } else if (state.crystalMilestones.includes('cryst_mile_6')) {
-                    slots = Math.max(slots, 2);
+                    slots += 1;
                 }
             }
             return Math.min(4, Math.max(1, slots));
+        },
+
+        getPhaseCapRatio: function(phase) {
+            const ratios = state.reactorSettings && state.reactorSettings.phaseCapRatios;
+            if (!ratios || typeof ratios !== 'object') return 100;
+            const raw = ratios[phase];
+            if (typeof raw !== 'number' || !Number.isFinite(raw)) return 100;
+            return Math.min(100, Math.max(0, raw));
         },
 
         getMaxCrystalMassCap: function() {
@@ -255,19 +264,32 @@
                 expBonus = 0.06 * pMult;
             }
 
+            const logHe = Math.log10(1 + he);
+            const hasCT1 = (state.trialLevels && state.trialLevels[1] >= 1) || (Array.isArray(state.trialsCompleted) && state.trialsCompleted.includes(1));
+            const hasCT2 = (state.trialLevels && state.trialLevels[2] >= 1) || (Array.isArray(state.trialsCompleted) && state.trialsCompleted.includes(2));
+            const hasCT3 = (state.trialLevels && state.trialLevels[3] >= 1) || (Array.isArray(state.trialsCompleted) && state.trialsCompleted.includes(3));
+            const hasCT4 = (state.trialLevels && state.trialLevels[4] >= 1) || (Array.isArray(state.trialsCompleted) && state.trialsCompleted.includes(4));
+            const ctTier = hasCT4 ? 4 : (hasCT3 ? 3 : (hasCT2 ? 2 : (hasCT1 ? 1 : 0)));
+
             let bonus = 1.0;
             if (mode === 'needle' && activeMode === 'needle') {
-                bonus = 1 + Math.pow(he, 0.35 + expBonus);
+                // CT段階連動キャップ (通常成長は維持しつつ、Pre-CT1および長期放置での指数暴走を上限で完全遮断)
+                const needleCaps = [0.5, 5.5, 10.0, 20.0, 28.0];
+                bonus = 1 + Math.min(needleCaps[ctTier], Math.pow(he, 0.35 + expBonus));
             } else if (mode === 'plate' && activeMode === 'plate') {
-                bonus = 1 + Math.pow(he, 0.3 + expBonus);
+                const plateCaps = [0.4, 1.0, 2.0, 3.5, 5.0];
+                bonus = 1 + Math.min(plateCaps[ctTier], Math.pow(he, 0.3 + expBonus));
             } else if (mode === 'octa' && activeMode === 'octa') {
-                bonus = 1 + Math.pow(he, 0.25 + expBonus);
+                const octaCaps = [2.0, 3.0, 4.5, 6.5, 8.0];
+                bonus = 1 + Math.min(octaCaps[ctTier], Math.pow(he, 0.25 + expBonus));
             } else if (mode === 'symphony' && activeMode === 'symphony') {
-                bonus = 1 + Math.pow(he, 0.2 + expBonus);
+                // CT段階連動キャップ (Pre-CT1は最大1.25x、CT進行に応じて最大5.5xへ開放し放置暴走を防止)
+                const symCaps = [0.25, 1.5, 2.5, 3.5, 4.5];
+                bonus = 1 + Math.min(symCaps[ctTier], Math.pow(he, 0.2 + expBonus));
             }
 
             if (this.hasExhibitionSynergy('grand_symphony')) {
-                bonus *= 1.25;
+                bonus = 1 + (bonus - 1) * 1.25;
             }
             return bonus;
         },
@@ -329,9 +351,16 @@
             }
             // 112: 胴体下部 (結晶量ベースボーナスCP)
             if (state.unlockedStudies && state.unlockedStudies.includes(112)) {
-                const rawC = state.rawCrystallon || 0;
+                const rawC = Math.max(state.rawCrystallon || 0, (typeof Calc.getTotalCrystalMass === 'function') ? Calc.getTotalCrystalMass() : 0);
                 const bonus = Math.floor(Math.pow(rawC, 0.25));
                 cpGain += bonus;
+            }
+
+            // IC 10 Lv. 6-8: 結晶化CP獲得量ボーナス (+25% / +60% / +120%)
+            const lvl10 = (state.challengeLevels && state.challengeLevels[10]) || 0;
+            if (lvl10 >= 6) {
+                const cpMults = [1.25, 1.60, 2.20];
+                cpGain *= cpMults[Math.min(2, lvl10 - 6)];
             }
 
             return cpGain;
@@ -355,18 +384,36 @@
             return 1.0;
         },
 
+        getSeedBedrockMass: function() {
+            const bedrock = typeof state !== 'undefined' && state ? state.reactorSeedBedrock : null;
+            return {
+                goethite: typeof bedrock?.goethite === 'number' ? bedrock.goethite : 0,
+                hematite: typeof bedrock?.hematite === 'number' ? bedrock.hematite : 0,
+                magnetite: typeof bedrock?.magnetite === 'number' ? bedrock.magnetite : 0
+            };
+        },
+
+        getNextCrystallizationCrystalMass: function() {
+            const bedrock = this.getSeedBedrockMass();
+            const seedStartRatio = 0.1;
+            return {
+                goethite: bedrock.goethite * seedStartRatio,
+                hematite: bedrock.hematite * seedStartRatio,
+                magnetite: bedrock.magnetite * seedStartRatio
+            };
+        },
+
         getSeedBedrockGrowthMultiplier: function() {
-            if (typeof state === 'undefined' || !state || !state.reactorSeedBedrock) return 1.0;
-            const g = (typeof state.reactorSeedBedrock.goethite === 'number') ? state.reactorSeedBedrock.goethite : 0.0;
-            const h = (typeof state.reactorSeedBedrock.hematite === 'number') ? state.reactorSeedBedrock.hematite : 0.0;
-            const m = (typeof state.reactorSeedBedrock.magnetite === 'number') ? state.reactorSeedBedrock.magnetite : 0.0;
-            const total = Math.max(0.0, g + h + m);
+            const { goethite, hematite, magnetite } = this.getSeedBedrockMass();
+            const total = Math.max(0.0, goethite + hematite + magnetite);
             if (total <= 0) return 1.0;
             return 1.0 + Math.log10(1.0 + total) * 0.15;
         },
 
         isRipeningActive: function() {
             if (typeof state === 'undefined' || !state || !state.reactorRipeningActive) return false;
+            const akaMass = (state.crystalMass && state.crystalMass.akaganeite) || 0;
+            if (akaMass <= 0.001) return false;
             let temp = (state.reactorSettings && state.reactorSettings.temperature !== undefined) ? state.reactorSettings.temperature : 20;
             if (state.activeCrystalTrial === 1) temp = 0;
             return temp >= 60 && temp <= 80;
@@ -415,15 +462,28 @@
                 growthMult *= 2.0;
             }
 
+            // Crystal Achievements bonus: +2% growth speed per owned ach_cryst_* achievement
+            if (Array.isArray(state.achievements) && state.achievements.length > 0) {
+                let crystAchCount = 0;
+                for (let i = 0; i < state.achievements.length; i++) {
+                    const id = state.achievements[i];
+                    if (typeof id === 'string' && id.startsWith('ach_cryst_')) {
+                        crystAchCount++;
+                    }
+                }
+                if (crystAchCount > 0) {
+                    growthMult *= (1 + 0.02 * crystAchCount);
+                }
+            }
+
             return growthMult;
         },
 
         simulateReactorTick: function(dt) {
             if (!dt || dt <= 0) return;
-            const isUnlocked = (state.crystallizationCount > 0) ||
-                               (state.pointsLog && typeof Decimal !== 'undefined' && Decimal.gte(state.pointsLog, 924.75)) ||
-                               ((state.rawCrystallon || 0) > 0) ||
-                               ((state.reactorDissolvedSolute || 0) > 0);
+            // 最初の錆の結晶化を実行するまでリアクターを稼働させない（e924.75到達のみでは稼働しない）
+            const isUnlocked = ((state.crystallizationCount || 0) > 0) ||
+                               ((state.totalCrystallizationCount || 0) > 0);
             if (!isUnlocked) return;
 
             // Timer management
@@ -473,6 +533,17 @@
                     state.reactorPressure = Math.max(0.0, state.reactorPressure - 2.0 * dt);
                 }
 
+                // Track supercritical pressure achievement flag
+                if (state.reactorPressure >= 85.0) {
+                    state.reactorEverSupercritical = true;
+                }
+
+                // Auto Safe Vent: vent cleanly at >= 88% pressure without blowout penalty
+                if (state.reactorSettings && state.reactorSettings.autoSafeVent === true && state.reactorPressure >= 88.0) {
+                    state.reactorPressure = Math.max(0.0, state.reactorPressure - 35.0);
+                    state.reactorSteamBoostTimer = Math.max(state.reactorSteamBoostTimer || 0, 5.0);
+                }
+
                 // Check BLOWOUT
                 if (state.reactorPressure >= 100.0) {
                     state.reactorPressure = 0.0;
@@ -480,6 +551,7 @@
                         state.reactorSettings.temperature = 20;
                     }
                     state.reactorBlowoutPenalty = 10.0;
+                    state.crystalReactorBlowouts = (state.crystalReactorBlowouts || 0) + 1;
                     if (window.uiManager?.showToast) {
                         window.uiManager.showToast({
                             name: "⚠️ 限界吹鳴 (BLOWOUT)！",
@@ -501,7 +573,7 @@
                     if (converted > 0) {
                         let calcPh = (state.reactorSettings && state.reactorSettings.ph !== undefined) ? state.reactorSettings.ph : 7.0;
                         let calcAer = (state.reactorSettings && state.reactorSettings.aeration !== undefined) ? state.reactorSettings.aeration : 0;
-                        if (state.activeCrystalTrial === 2) calcPh = 7.0;
+                        if (state.activeCrystalTrial === 2) calcPh = 1.0;
 
                         const fitG = (typeof Calc.getCrystalFitness === 'function') ? Calc.getCrystalFitness('goethite', calcTemp, calcHum, calcPh, calcAer) : 1.0;
                         const fitH = (typeof Calc.getCrystalFitness === 'function') ? Calc.getCrystalFitness('hematite', calcTemp, calcHum, calcPh, calcAer) : 1.0;
@@ -517,7 +589,13 @@
                             maxFit = fitM;
                             bestPhase = 'magnetite';
                         }
-                        state.crystalMass[bestPhase] = (state.crystalMass[bestPhase] || 0.0) + converted;
+                        const cap = state.crystalMassCap !== undefined ? state.crystalMassCap : 200.0;
+                        const curTotal = (state.crystalMass.goethite || 0) + (state.crystalMass.hematite || 0) + (state.crystalMass.magnetite || 0) + (state.crystalMass.akaganeite || 0);
+                        const addMass = Math.min(converted, Math.max(0, cap - curTotal));
+                        if (addMass > 0) {
+                            state.crystalMass[bestPhase] = (state.crystalMass[bestPhase] || 0.0) + addMass;
+                        }
+                        state.reactorEverRipened = true;
                     }
                 }
             }
@@ -555,13 +633,48 @@
             sigma = Math.min(200.0, Math.max(0.0, sigma));
             state.reactorSupersaturation = sigma;
 
+            // Auto-Surge: trigger automatically before spontaneous nucleation if enabled and threshold reached
+            let suppressSpontaneousForHighAutoSurge = false;
+            if (state.reactorSettings && state.reactorSettings.autoSurgeEnabled === true) {
+                const thresh = [100, 145, 195].includes(state.reactorSettings.autoSurgeThreshold)
+                    ? state.reactorSettings.autoSurgeThreshold
+                    : 145;
+                const mG = (state.crystalMass && state.crystalMass.goethite) || 0;
+                const mH = (state.crystalMass && state.crystalMass.hematite) || 0;
+                const mM = (state.crystalMass && state.crystalMass.magnetite) || 0;
+                const mA = (state.crystalMass && state.crystalMass.akaganeite) || 0;
+                const totalMass = mG + mH + mM + mA;
+                const cap = state.crystalMassCap !== undefined ? state.crystalMassCap : 200.0;
+                const remainingCap = Math.max(0, cap - totalMass);
+                let hasAutoSurgeRoom = false;
+                if (remainingCap > 0) {
+                    const capG = cap * ((typeof Calc.getPhaseCapRatio === 'function' ? Calc.getPhaseCapRatio('goethite') : 100) / 100);
+                    const capH = cap * ((typeof Calc.getPhaseCapRatio === 'function' ? Calc.getPhaseCapRatio('hematite') : 100) / 100);
+                    const capM = cap * ((typeof Calc.getPhaseCapRatio === 'function' ? Calc.getPhaseCapRatio('magnetite') : 100) / 100);
+                    hasAutoSurgeRoom = (capG - mG > 0) || (capH - mH > 0) || (capM - mM > 0);
+                }
+                if (hasAutoSurgeRoom && thresh > 150 && state.reactorSupersaturation < thresh) {
+                    // 195%自動サージ待機中かつ結晶容量に空きがある間は150%自発核生成を一時抑制し、目標過飽和度まで蓄積させる
+                    suppressSpontaneousForHighAutoSurge = true;
+                }
+                if (hasAutoSurgeRoom && state.reactorSupersaturation >= thresh && state.reactorDissolvedSolute > 0) {
+                    if (typeof Action.triggerCrystalSurge === 'function') {
+                        Action.triggerCrystalSurge({ silent: true });
+                    }
+                }
+            }
+
             // Spontaneous nucleation: when supersaturation reaches 150%, convert 30% of dissolved solute automatically at normal efficiency
-            if (state.reactorSupersaturation >= 150.0 && state.reactorDissolvedSolute > 0) {
+            // 結晶質量上限到達時は溶質を破壊しないよう、実析出量 (deposited) に応じてのみ溶質を消費する
+            if (!suppressSpontaneousForHighAutoSurge && state.reactorSupersaturation >= 150.0 && state.reactorDissolvedSolute > 0) {
                 const autoConvertAmount = state.reactorDissolvedSolute * 0.30;
                 if (autoConvertAmount > 0) {
-                    this.depositSpontaneousNucleationMass(autoConvertAmount);
-                    state.reactorDissolvedSolute = Math.max(0, state.reactorDissolvedSolute - autoConvertAmount);
-                    state.reactorSupersaturation = Math.min(200.0, Math.max(0.0, (state.reactorDissolvedSolute / threshold) * 100.0));
+                    const deposited = this.depositSpontaneousNucleationMass(autoConvertAmount);
+                    if (deposited > 0) {
+                        const consumedSolute = Math.min(autoConvertAmount, deposited);
+                        state.reactorDissolvedSolute = Math.max(0, state.reactorDissolvedSolute - consumedSolute);
+                        state.reactorSupersaturation = Math.min(200.0, Math.max(0.0, (state.reactorDissolvedSolute / threshold) * 100.0));
+                    }
                 }
             }
         },
@@ -633,14 +746,30 @@
             const mMagnetite = state.crystalMass.magnetite || 0;
             const totalMass = mGoethite + mHematite + mMagnetite + akaganeiteMass;
 
-            const cap = state.crystalMassCap !== undefined ? state.crystalMassCap : 100.0;
+            const cap = state.crystalMassCap !== undefined ? state.crystalMassCap : 200.0;
             const remainingCap = Math.max(0, cap - totalMass);
+            if (remainingCap <= 0) {
+                return 0;
+            }
+
+            // 酸性・好気環境下 (fitAkaganeite > 0.05) では自発核生成からもアカガネイトが副生する
+            const fitAkaganeite = Calc.getCrystalFitness('akaganeite', calcTemp, calcHum, calcPh, calcAer);
+            let shareAkaganeite = (fitAkaganeite > 0.05) ? (autoConvertAmount * Math.min(0.35, fitAkaganeite * 0.20)) : 0;
+
+            const capG = cap * (Calc.getPhaseCapRatio('goethite') / 100);
+            const capH = cap * (Calc.getPhaseCapRatio('hematite') / 100);
+            const capM = cap * (Calc.getPhaseCapRatio('magnetite') / 100);
+            shareGoethite = Math.min(shareGoethite, Math.max(0, capG - mGoethite));
+            shareHematite = Math.min(shareHematite, Math.max(0, capH - mHematite));
+            shareMagnetite = Math.min(shareMagnetite, Math.max(0, capM - mMagnetite));
+            dC = shareGoethite + shareHematite + shareMagnetite + shareAkaganeite;
 
             if (dC > remainingCap) {
                 const scale = remainingCap / dC;
                 shareGoethite *= scale;
                 shareHematite *= scale;
                 shareMagnetite *= scale;
+                shareAkaganeite *= scale;
                 dC = remainingCap;
             }
 
@@ -648,6 +777,9 @@
                 state.crystalMass.goethite = mGoethite + shareGoethite;
                 state.crystalMass.hematite = mHematite + shareHematite;
                 state.crystalMass.magnetite = mMagnetite + shareMagnetite;
+                if (shareAkaganeite > 0) {
+                    state.crystalMass.akaganeite = akaganeiteMass + shareAkaganeite;
+                }
             }
             return dC;
         }
@@ -734,21 +866,32 @@
         startTrial: function(id) {
             id = Number(id);
             if (state.activeCrystalTrial === id) return false;
+            if (state.activeChallenge) {
+                state.activeChallenge = null;
+            }
+            // 試練突入前のリアクター設定を退避（退出時に復元）
+            if (state.reactorSettings && !state.trialSavedReactorSettings) {
+                state.trialSavedReactorSettings = {
+                    temperature: state.reactorSettings.temperature,
+                    ph: state.reactorSettings.ph,
+                    humidity: state.reactorSettings.humidity
+                };
+            }
+            // activeCrystalTrial を applyReset より先に設定し、試練固有のIM制限が開始錆に正しく効くようにする
+            state.activeCrystalTrial = id;
+            state.trialRawPointsLog = null;
             if (window.gameLogic && typeof window.gameLogic.applyReset === 'function') {
                 window.gameLogic.applyReset('infinity', true);
             } else if (typeof Challenge !== 'undefined' && typeof Challenge.applyReset === 'function') {
                 Challenge.applyReset('infinity', true);
             }
-            state.activeCrystalTrial = id;
             state.trialRawPointsLog = null;
 
-            // 試練突入時の環境制約強制適用
-            if (id === 1) {
-                state.tempSetting = 0; // CT1: 0℃ 固定
-            } else if (id === 2) {
-                state.phSetting = 1.0; // CT2: pH 1.0 固定
-            } else if (id === 3) {
-                state.humSetting = 0; // CT3: 湿度 0% 固定
+            // 試練突入時の環境制約を reactorSettings へ反映
+            if (state.reactorSettings) {
+                if (id === 1) state.reactorSettings.temperature = 0; // CT1: 0℃ 固定
+                else if (id === 2) state.reactorSettings.ph = 1.0;   // CT2: pH 1.0 固定
+                else if (id === 3) state.reactorSettings.humidity = 0; // CT3: 湿度 0% 固定
             }
 
             if (typeof saveGame === 'function') saveGame();
@@ -760,13 +903,19 @@
 
         exitTrial: function() {
             if (state.activeCrystalTrial === null) return false;
+            state.activeCrystalTrial = null;
+            state.trialRawPointsLog = null;
+            if (state.trialSavedReactorSettings && state.reactorSettings) {
+                if (state.trialSavedReactorSettings.temperature !== undefined) state.reactorSettings.temperature = state.trialSavedReactorSettings.temperature;
+                if (state.trialSavedReactorSettings.ph !== undefined) state.reactorSettings.ph = state.trialSavedReactorSettings.ph;
+                if (state.trialSavedReactorSettings.humidity !== undefined) state.reactorSettings.humidity = state.trialSavedReactorSettings.humidity;
+                state.trialSavedReactorSettings = null;
+            }
             if (window.gameLogic && typeof window.gameLogic.applyReset === 'function') {
                 window.gameLogic.applyReset('infinity', true);
             } else if (typeof Challenge !== 'undefined' && typeof Challenge.applyReset === 'function') {
                 Challenge.applyReset('infinity', true);
             }
-            state.activeCrystalTrial = null;
-            state.trialRawPointsLog = null;
             if (typeof saveGame === 'function') saveGame();
             if (window.uiManager && typeof window.uiManager.update === 'function') {
                 window.uiManager.update(true);
@@ -882,6 +1031,29 @@
             return true;
         },
 
+        polishSculptureWithPowder: function(id) {
+            if (!state.unlockedSculptures || !state.unlockedSculptures.includes(id)) return false;
+            if (!state.sculpturePolish) state.sculpturePolish = {};
+            if (!state.sculpturePolish[id]) state.sculpturePolish[id] = { level: 0, xp: 0 };
+            const p = state.sculpturePolish[id];
+            const maxLvl = Calc.getMaxPolishLevel();
+            if (p.level >= maxLvl) return false;
+
+            const needPowder = Math.max(1, Math.round((1 + p.level * 0.5) * 2));
+            if ((state.crystalPolishingPowder || 0) < needPowder) return false;
+
+            state.crystalPolishingPowder = Math.max(0, (state.crystalPolishingPowder || 0) - needPowder);
+            const req = Calc.getSculptureXpReq(p.level);
+            const xpGain = Math.max(60, Math.round(req * 1.0));
+            Calc.addSculptureXp(id, xpGain);
+
+            if (typeof saveGame === 'function') saveGame();
+            if (window.uiManager && typeof window.uiManager.update === 'function') {
+                window.uiManager.update(true);
+            }
+            return true;
+        },
+
         manualPolishClick: function(id) {
             if (!state.unlockedSculptures || !state.unlockedSculptures.includes(id)) return false;
             if (!state.sculpturePolish) state.sculpturePolish = {};
@@ -927,6 +1099,13 @@
 
             // Awarding resources
             state.crystallizationCount = (state.crystallizationCount || 0) + 1;
+            state.totalCrystallizationCount = (state.totalCrystallizationCount || 0) + 1;
+            // この結晶化リセットで新たに達成された CM を先に解除し、当周の保持効果（CM1/2/3/5/7）が1周遅れないようにする
+            if (window.gameLogic && typeof window.gameLogic.checkCrystalMilestones === 'function') {
+                window.gameLogic.checkCrystalMilestones();
+            } else if (typeof Challenge !== 'undefined' && typeof Challenge.checkCrystalMilestones === 'function') {
+                Challenge.checkCrystalMilestones();
+            }
             const baseGrant = (count === 0) ? 12 : (count === 1) ? 15 : 10;
             let calculated = Math.floor(Math.pow(10, Math.sqrt(diff) * 0.12));
             let gainCrystallon = Math.max(baseGrant, calculated);
@@ -968,7 +1147,7 @@
             // Resetting properties
             state.prestigePointsLog = new Decimal(-Infinity);
             state.infinityPointsLog = new Decimal(-Infinity);
-            state.isInfinityBroken = false;
+            state.isInfinityBroken = Boolean(state.crystalMilestones && state.crystalMilestones.includes('cryst_mile_5'));
             state.isEternityBroken = false;
 
             // Tier 1 Reset (Prestige level)
@@ -979,15 +1158,21 @@
             state.infinityCount = 0;
             // NOTE: state.totalInfinityCount is Tier 3 (Permanent) and must NEVER be reset.
 
+            state.activeChallenge = null;
+            state.activeCrystalTrial = null;
+            state.trialRawPointsLog = null;
             state.challengeLevels = {};
             state.challengeMaxLevels = {};
             state.challengesCompleted = {};
             state.pointsLog = new Decimal(1);
             state.pendingPointsLog = new Decimal(-Infinity);
 
-            // 3. オートバイヤー保持（結晶化経験者）
-            // CM5所持なら IC 1〜4（Lv.5クリア相当）、CM8所持なら IC 5〜8（Lv.8クリア相当）を付与
+            // 3. オートバイヤー設定はプレイヤーのON/OFFを尊重し、リセット時に勝手にONへ書き換えない
+            const hasCM1 = state.crystalMilestones && state.crystalMilestones.includes('cryst_mile_1');
+            const hasCM2 = state.crystalMilestones && state.crystalMilestones.includes('cryst_mile_2');
+            const hasCM3 = state.crystalMilestones && state.crystalMilestones.includes('cryst_mile_3');
             const hasCM5 = state.crystalMilestones && state.crystalMilestones.includes('cryst_mile_5');
+            const hasCM7 = state.crystalMilestones && state.crystalMilestones.includes('cryst_mile_7');
             const hasCM8 = state.crystalMilestones && state.crystalMilestones.includes('cryst_mile_8');
             if (hasCM5) {
                 for (let icId = 1; icId <= 4; icId++) {
@@ -998,35 +1183,35 @@
             }
             if (hasCM8) {
                 for (let icId = 5; icId <= 8; icId++) {
-                    const targetLvl = (window.GAME_DATA && GAME_DATA.challenges) ? (GAME_DATA.challenges.find(c => c.id === icId)?.maxLevel || 8) : (icId === 5 ? 8 : 5);
+                    const chObj = (window.GAME_DATA && GAME_DATA.challenges) ? GAME_DATA.challenges.find(c => c.id === icId) : null;
+                    const targetLvl = (typeof Calc !== 'undefined' && typeof Calc.getChallengeMaxLevel === 'function' && chObj)
+                        ? Calc.getChallengeMaxLevel(chObj)
+                        : (chObj ? (chObj.postCrystMaxLevel || chObj.maxLevel || 8) : (icId === 5 ? 8 : 5));
                     state.challengeLevels[icId] = Math.max(state.challengeLevels[icId] || 0, targetLvl);
                     state.challengeMaxLevels[icId] = Math.max(state.challengeMaxLevels[icId] || 0, targetLvl);
                     state.challengesCompleted[icId] = true;
                 }
             }
-            if (!state.autobuyers) state.autobuyers = {};
-            for (let i = 1; i <= 8; i++) {
-                state.autobuyers[`d${i}`] = true;
-            }
-            state.autobuyers.tick = true;
-            state.autobuyers.crunch = true;
-            state.autobuyers.prestige = true;
 
             // CM3: 結晶化リセット時、通常アップグレードを100%保持
-            const hasCM3 = state.crystalMilestones && state.crystalMilestones.includes('cryst_mile_3');
             if (!hasCM3) {
                 state.upgrades = [];
             }
             // CM7: 結晶化リセット時、無限アップグレードを100%保持
-            const hasCM7 = state.crystalMilestones && state.crystalMilestones.includes('cryst_mile_7');
             if (!hasCM7) {
                 state.infinityUpgrades = [];
             }
             state.eternalUpgrades = [];
 
-            const keepPrestige = ['pre_pp_4', 'pre_20'];
+            // マイルストーン保持の段階化（CM達成に応じて段階的に保持を解放）
+            const keepPrestige = [];
+            if (hasCM1) keepPrestige.push('pre_pp_4', 'pre_20');
             state.prestigeMilestones = state.prestigeMilestones.filter(id => keepPrestige.includes(id));
-            const keepInfinity = ['inf_mile_1', 'inf_mile_3', 'inf_mile_4', 'inf_mile_5', 'inf_mile_10', 'inf_mile_50'];
+
+            const keepInfinity = [];
+            if (hasCM2) keepInfinity.push('inf_mile_1', 'inf_mile_3', 'inf_mile_4', 'inf_mile_5');
+            if (hasCM3) keepInfinity.push('inf_mile_10');
+            if (hasCM5) keepInfinity.push('inf_mile_50');
             state.infinityMilestones = state.infinityMilestones.filter(id => keepInfinity.includes(id));
 
             state.dimensions.forEach((d, i) => {
@@ -1049,10 +1234,32 @@
                 }
             }
 
-            if (state.historyLog) {
-                state.historyLog.prestige = [];
-                state.historyLog.infinity = [];
-                state.historyLog.eternity = [];
+            if (!state.historyLog) {
+                state.historyLog = { prestige: [], infinity: [], eternity: [], crystallization: [] };
+            }
+            if (!Array.isArray(state.historyLog.crystallization)) {
+                state.historyLog.crystallization = [];
+            }
+            const lastCrystRecord = state.historyLog.crystallization[0];
+            if (!lastCrystRecord || (nowTime - lastCrystRecord.timestamp >= 1000)) {
+                const crystRealTime = state.crystallizationRealTime || 0;
+                const crystGameTime = state.crystallizationGameTime || 0;
+                const gainLogDec = gainCrystallon > 0 ? new Decimal(Math.log10(gainCrystallon)) : new Decimal(-Infinity);
+                const effLogDec = (gainCrystallon > 0 && crystRealTime > 0)
+                    ? Decimal.sub(gainLogDec, Math.log10(crystRealTime))
+                    : new Decimal(-Infinity);
+                state.historyLog.crystallization.unshift({
+                    gainCrystallon: gainCrystallon,
+                    cpGain: cpGain,
+                    gainLog: gainLogDec.toString(),
+                    realTime: crystRealTime,
+                    gameTime: crystGameTime,
+                    efficiencyLog: effLogDec.toString(),
+                    timestamp: nowTime
+                });
+                if (state.historyLog.crystallization.length > 5) {
+                    state.historyLog.crystallization.pop();
+                }
             }
 
             state.prestigeRealTime = 0;
@@ -1079,14 +1286,9 @@
             state.reactorVentCooldown = 0.0;
             state.reactorRipeningActive = false;
 
-            // Step 4: Seed Bedrock initial mass seeding (10% of imprinted seed mass)
-            const seedG = (state.reactorSeedBedrock && typeof state.reactorSeedBedrock.goethite === 'number') ? state.reactorSeedBedrock.goethite : 0.0;
-            const seedH = (state.reactorSeedBedrock && typeof state.reactorSeedBedrock.hematite === 'number') ? state.reactorSeedBedrock.hematite : 0.0;
-            const seedM = (state.reactorSeedBedrock && typeof state.reactorSeedBedrock.magnetite === 'number') ? state.reactorSeedBedrock.magnetite : 0.0;
+            // 結晶化後の初期質量は相ごとの母岩刻印量から決まる。
             state.crystalMass = {
-                goethite: seedG * 0.1,
-                hematite: seedH * 0.1,
-                magnetite: seedM * 0.1,
+                ...Calc.getNextCrystallizationCrystalMass(),
                 akaganeite: 0.0
             };
             state.lastCrystallizationTime = nowTime;
@@ -1241,7 +1443,7 @@
             return true;
         },
 
-        triggerCrystalSurge: function() {
+        triggerCrystalSurge: function(options) {
             if (state.reactorBlowoutPenalty && state.reactorBlowoutPenalty > 0) {
                 return false;
             }
@@ -1320,8 +1522,26 @@
             const mMagnetite = state.crystalMass.magnetite || 0;
             const totalMass = mGoethite + mHematite + mMagnetite + akaganeiteMass;
 
-            const cap = state.crystalMassCap !== undefined ? state.crystalMassCap : 100.0;
+            const cap = state.crystalMassCap !== undefined ? state.crystalMassCap : 200.0;
             const remainingCap = Math.max(0, cap - totalMass);
+            if (remainingCap <= 0) {
+                return false;
+            }
+
+            // 酸性・好気環境下 (fitAkaganeite > 0.05) では結晶サージからもアカガネイトが副生する
+            const fitAkaganeite = Calc.getCrystalFitness('akaganeite', calcTemp, calcHum, calcPh, calcAer);
+            let shareAkaganeite = (fitAkaganeite > 0.05) ? (totalSurgeMass * Math.min(0.35, fitAkaganeite * 0.20)) : 0;
+
+            const capG = cap * (Calc.getPhaseCapRatio('goethite') / 100);
+            const capH = cap * (Calc.getPhaseCapRatio('hematite') / 100);
+            const capM = cap * (Calc.getPhaseCapRatio('magnetite') / 100);
+            shareGoethite = Math.min(shareGoethite, Math.max(0, capG - mGoethite));
+            shareHematite = Math.min(shareHematite, Math.max(0, capH - mHematite));
+            shareMagnetite = Math.min(shareMagnetite, Math.max(0, capM - mMagnetite));
+            dC = shareGoethite + shareHematite + shareMagnetite + shareAkaganeite;
+            if (dC <= 0) {
+                return false;
+            }
 
             let surgedMass = 0;
             if (dC > remainingCap) {
@@ -1329,6 +1549,7 @@
                 shareGoethite *= scale;
                 shareHematite *= scale;
                 shareMagnetite *= scale;
+                shareAkaganeite *= scale;
                 dC = remainingCap;
             }
 
@@ -1336,17 +1557,24 @@
                 state.crystalMass.goethite = mGoethite + shareGoethite;
                 state.crystalMass.hematite = mHematite + shareHematite;
                 state.crystalMass.magnetite = mMagnetite + shareMagnetite;
+                if (shareAkaganeite > 0) {
+                    state.crystalMass.akaganeite = akaganeiteMass + shareAkaganeite;
+                }
                 surgedMass = dC;
             }
 
             const powderGain = Math.floor(surgedMass * 0.1);
             state.crystalPolishingPowder = (state.crystalPolishingPowder || 0) + powderGain;
 
+            state.reactorEverSurged = true;
+            state.reactorMaxSurgeSigma = Math.max(state.reactorMaxSurgeSigma || 0, sigma);
+
             state.reactorSupersaturation = 0.0;
             state.reactorDissolvedSolute = 0.0;
 
-            if (window.soundManager && typeof window.soundManager.playClick === 'function') {
-                window.soundManager.playClick(0.08);
+            const isSilent = Boolean(options && options.silent);
+            if (!isSilent && window.SoundManager && typeof window.SoundManager.play === 'function') {
+                window.SoundManager.play('click');
             }
             if (window.uiManager && typeof window.uiManager.update === 'function') {
                 window.uiManager.update(true);
@@ -1366,8 +1594,7 @@
 
         ventReactorPressure: function() {
             if (typeof state === 'undefined' || !state) return { success: false, reason: 'no_state' };
-            const isUnlocked = (state.crystallizationCount > 0) ||
-                               (state.pointsLog && typeof Decimal !== 'undefined' && Decimal.gte(state.pointsLog, 924.75));
+            const isUnlocked = ((state.crystallizationCount || 0) > 0 || (state.totalCrystallizationCount || 0) > 0);
             if (!isUnlocked) return { success: false, reason: 'locked' };
 
             if (state.reactorBlowoutPenalty && state.reactorBlowoutPenalty > 0) {
@@ -1388,8 +1615,8 @@
             state.reactorSteamBoostTimer = 5.0;
             state.reactorVentCooldown = 1.0;
 
-            if (window.soundManager && typeof window.soundManager.playClick === 'function') {
-                window.soundManager.playClick(0.08);
+            if (window.SoundManager && typeof window.SoundManager.play === 'function') {
+                window.SoundManager.play('click');
             }
             if (window.uiManager && typeof window.uiManager.update === 'function') {
                 window.uiManager.update(true);
@@ -1408,8 +1635,7 @@
 
         toggleReactorRipening: function(active) {
             if (typeof state === 'undefined' || !state) return false;
-            const isUnlocked = (state.crystallizationCount > 0) ||
-                               (state.pointsLog && typeof Decimal !== 'undefined' && Decimal.gte(state.pointsLog, 924.75));
+            const isUnlocked = ((state.crystallizationCount || 0) > 0 || (state.totalCrystallizationCount || 0) > 0);
             if (!isUnlocked) return false;
 
             if (active !== undefined) {
@@ -1431,8 +1657,7 @@
 
         imprintSeedBedrock: function() {
             if (typeof state === 'undefined' || !state) return { success: false, reason: 'no_state' };
-            const isUnlocked = (state.crystallizationCount > 0) ||
-                               (state.pointsLog && typeof Decimal !== 'undefined' && Decimal.gte(state.pointsLog, 924.75));
+            const isUnlocked = ((state.crystallizationCount || 0) > 0 || (state.totalCrystallizationCount || 0) > 0);
             if (!isUnlocked) return { success: false, reason: 'locked' };
 
             if (state.reactorBlowoutPenalty && state.reactorBlowoutPenalty > 0) {
@@ -1471,8 +1696,10 @@
                 return { success: false, reason: 'insufficient_mass_or_capped' };
             }
 
-            if (window.soundManager && typeof window.soundManager.playClick === 'function') {
-                window.soundManager.playClick(0.08);
+            state.reactorEverImprinted = true;
+
+            if (window.SoundManager && typeof window.SoundManager.play === 'function') {
+                window.SoundManager.play('click');
             }
             if (typeof saveGame === 'function') {
                 saveGame();
@@ -1489,6 +1716,118 @@
                 imprinted: imprinted,
                 seedBedrock: { ...state.reactorSeedBedrock }
             };
+        },
+
+        reclaimCrystalMass: function(phase, ratio = 0.25) {
+            if (typeof state === 'undefined' || !state) return { success: false, reason: 'no_state' };
+            const isUnlocked = ((state.crystallizationCount || 0) > 0 || (state.totalCrystallizationCount || 0) > 0);
+            if (!isUnlocked) return { success: false, reason: 'locked' };
+
+            const validPhases = ['goethite', 'hematite', 'magnetite'];
+            if (!validPhases.includes(phase)) {
+                return { success: false, reason: 'invalid_phase' };
+            }
+
+            const r = Number(ratio);
+            if (!Number.isFinite(r) || r <= 0) {
+                return { success: false, reason: 'invalid_ratio' };
+            }
+            const clampedRatio = Math.min(1.0, Math.max(0.0, r));
+
+            if (!state.crystalMass) {
+                state.crystalMass = { goethite: 0.0, hematite: 0.0, magnetite: 0.0, akaganeite: 0.0 };
+            }
+            const currentMass = state.crystalMass[phase] || 0.0;
+            if (currentMass <= 0.0001) {
+                return { success: false, reason: 'insufficient_mass' };
+            }
+
+            const dissolved = currentMass * clampedRatio;
+            const reclaimedRaw = dissolved * 0.80;
+            state.crystalMass[phase] = Math.max(0.0, currentMass - dissolved);
+            state.rawCrystallon = (state.rawCrystallon || 0.0) + reclaimedRaw;
+
+            if (window.SoundManager && typeof window.SoundManager.play === 'function') {
+                window.SoundManager.play('click');
+            }
+            if (typeof saveGame === 'function') {
+                saveGame();
+            } else if (window.stateManager && typeof window.stateManager.saveGame === 'function') {
+                window.stateManager.saveGame();
+            }
+            if (window.uiManager && typeof window.uiManager.updateReactorUI === 'function') {
+                window.uiManager.updateReactorUI();
+            }
+            if (window.uiManager && typeof window.uiManager.update === 'function') {
+                window.uiManager.update(true);
+            }
+
+            return {
+                success: true,
+                phase: phase,
+                dissolved: dissolved,
+                reclaimedRaw: reclaimedRaw
+            };
+        },
+
+        applyReactorPreset: function(presetId) {
+            if (typeof state === 'undefined' || !state) return false;
+            const isUnlocked = ((state.crystallizationCount || 0) > 0 || (state.totalCrystallizationCount || 0) > 0);
+            if (!isUnlocked) return false;
+
+            if (!state.reactorSettings) {
+                state.reactorSettings = {
+                    temperature: 20,
+                    humidity: 50,
+                    ph: 7.0,
+                    aeration: 0,
+                    topotaxyEnabled: false,
+                    autoSafeVent: false,
+                    phaseCapRatios: { goethite: 100, hematite: 100, magnetite: 100 }
+                };
+            }
+
+            const isBlowout = state.reactorBlowoutPenalty && state.reactorBlowoutPenalty > 0;
+            if (presetId === 'goethite') {
+                if (!isBlowout && state.activeCrystalTrial !== 1) state.reactorSettings.temperature = 30;
+                if (state.activeCrystalTrial !== 3) state.reactorSettings.humidity = 93;
+                if (state.activeCrystalTrial !== 2) state.reactorSettings.ph = 6.0;
+                state.reactorSettings.aeration = 100;
+            } else if (presetId === 'hematite') {
+                if (!isBlowout && state.activeCrystalTrial !== 1) state.reactorSettings.temperature = 125;
+                if (state.activeCrystalTrial !== 3) state.reactorSettings.humidity = 5;
+                if (state.activeCrystalTrial !== 2) state.reactorSettings.ph = 4.0;
+                state.reactorSettings.aeration = 10;
+            } else if (presetId === 'magnetite') {
+                if (!isBlowout && state.activeCrystalTrial !== 1) state.reactorSettings.temperature = 70;
+                if (state.activeCrystalTrial !== 3) state.reactorSettings.humidity = 95;
+                if (state.activeCrystalTrial !== 2) state.reactorSettings.ph = 10.5;
+                state.reactorSettings.aeration = -60;
+            } else if (presetId === 'balanced') {
+                if (!isBlowout && state.activeCrystalTrial !== 1) state.reactorSettings.temperature = 75;
+                if (state.activeCrystalTrial !== 3) state.reactorSettings.humidity = 65;
+                if (state.activeCrystalTrial !== 2) state.reactorSettings.ph = 7.0;
+                state.reactorSettings.aeration = 0;
+                state.reactorSettings.phaseCapRatios = { goethite: 34, hematite: 34, magnetite: 34 };
+            } else {
+                return false;
+            }
+
+            if (window.SoundManager && typeof window.SoundManager.play === 'function') {
+                window.SoundManager.play('click');
+            }
+            if (typeof saveGame === 'function') {
+                saveGame();
+            } else if (window.stateManager && typeof window.stateManager.saveGame === 'function') {
+                window.stateManager.saveGame();
+            }
+            if (window.uiManager && typeof window.uiManager.updateReactorUI === 'function') {
+                window.uiManager.updateReactorUI();
+            }
+            if (window.uiManager && typeof window.uiManager.update === 'function') {
+                window.uiManager.update(true);
+            }
+            return true;
         }
     });
 
@@ -1582,25 +1921,32 @@
                     let dC = shareGoethite + shareHematite + shareMagnetite;
 
                     // Akaganeite impurity generation in acidic conditions (suppressed by 80% under N2 deaeration <= -50)
+                    // 粗結晶が溶け切った後も自然析出 (passiveRate) から緩やかに生成し、総容量上限 remainingCap を遵守する
                     let fitAkaganeite = Calc.getCrystalFitness('akaganeite', calcTemp, calcHum, calcPh, calcAer);
-                    if (fitAkaganeite > 0.005) {
-                        const dAkaganeite = Math.min(state.rawCrystallon * 0.02, (baseRate * 0.04) * fitAkaganeite);
-                        state.crystalMass.akaganeite = (state.crystalMass.akaganeite || 0) + dAkaganeite;
-                    }
+                    let dAkaganeite = (fitAkaganeite > 0.05) ? ((baseRate * 0.15) * fitAkaganeite) : 0;
 
                     const mGoethite = (state.crystalMass && state.crystalMass.goethite) || 0;
                     const mHematite = (state.crystalMass && state.crystalMass.hematite) || 0;
                     const mMagnetite = (state.crystalMass && state.crystalMass.magnetite) || 0;
                     const totalMass = mGoethite + mHematite + mMagnetite + akaganeiteMass;
 
-                    const cap = state.crystalMassCap !== undefined ? state.crystalMassCap : 100.0;
+                    const cap = state.crystalMassCap !== undefined ? state.crystalMassCap : 200.0;
                     const remainingCap = Math.max(0, cap - totalMass);
+
+                    const capG = cap * (Calc.getPhaseCapRatio('goethite') / 100);
+                    const capH = cap * (Calc.getPhaseCapRatio('hematite') / 100);
+                    const capM = cap * (Calc.getPhaseCapRatio('magnetite') / 100);
+                    shareGoethite = Math.min(shareGoethite, Math.max(0, capG - mGoethite));
+                    shareHematite = Math.min(shareHematite, Math.max(0, capH - mHematite));
+                    shareMagnetite = Math.min(shareMagnetite, Math.max(0, capM - mMagnetite));
+                    dC = shareGoethite + shareHematite + shareMagnetite + dAkaganeite;
 
                     if (dC > remainingCap) {
                         const scale = remainingCap / dC;
                         shareGoethite *= scale;
                         shareHematite *= scale;
                         shareMagnetite *= scale;
+                        dAkaganeite *= scale;
                         dC = remainingCap;
                     }
 
@@ -1608,6 +1954,9 @@
                         state.crystalMass.goethite = mGoethite + shareGoethite;
                         state.crystalMass.hematite = mHematite + shareHematite;
                         state.crystalMass.magnetite = mMagnetite + shareMagnetite;
+                        if (dAkaganeite > 0) {
+                            state.crystalMass.akaganeite = akaganeiteMass + dAkaganeite;
+                        }
 
                         const rawUsed = Math.min(state.rawCrystallon, rawRate);
                         state.rawCrystallon = Math.max(0, state.rawCrystallon - rawUsed);
@@ -1615,9 +1964,10 @@
                 }
             }
 
-            // 4. 保護結晶基底層 ＆ 熱トポタキシ開始閾値
+            // 4. 保護結晶基底層 ＆ 熱トポタキシ開始閾値 (topotaxyEnabled === true の場合のみ実行)
             const TOPOTAXY_TEMP_THRESHOLD = 130.0;
-            if (calcTemp >= TOPOTAXY_TEMP_THRESHOLD && state.crystalMass && state.crystalMass.goethite > 0) {
+            const isTopotaxyEnabled = Boolean(state.reactorSettings && state.reactorSettings.topotaxyEnabled === true);
+            if (isTopotaxyEnabled && calcTemp >= TOPOTAXY_TEMP_THRESHOLD && state.crystalMass && state.crystalMass.goethite > 0) {
                 const protectedBedrock = Math.max(5.0, (state.crystalMass.goethite || 0) * 0.15);
                 const convertible = Math.max(0, (state.crystalMass.goethite || 0) - protectedBedrock);
 
@@ -1664,6 +2014,13 @@
                     state.trialLevels[trial.id] = 1;
                     state.activeCrystalTrial = null;
                     state.trialRawPointsLog = null;
+                    // 試練突入前に退避していたリアクター環境設定を復元
+                    if (state.trialSavedReactorSettings && state.reactorSettings) {
+                        if (state.trialSavedReactorSettings.temperature !== undefined) state.reactorSettings.temperature = state.trialSavedReactorSettings.temperature;
+                        if (state.trialSavedReactorSettings.ph !== undefined) state.reactorSettings.ph = state.trialSavedReactorSettings.ph;
+                        if (state.trialSavedReactorSettings.humidity !== undefined) state.reactorSettings.humidity = state.trialSavedReactorSettings.humidity;
+                        state.trialSavedReactorSettings = null;
+                    }
                     if (window.uiManager?.showToast) {
                         window.uiManager.showToast({
                             name: `${trial.name} クリア！`,

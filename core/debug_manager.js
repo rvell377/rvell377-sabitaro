@@ -4,6 +4,49 @@
  */
 
 (function(window) {
+    // タイムワープ巻き戻し用内部スナップショット
+    let _lastWarpSnapshot = null;
+
+    const serializeStateSnapshot = (s) => {
+        const replacer = (key, value) => {
+            if (key === 'clickHistory') return [];
+            if (typeof Decimal !== 'undefined' && value instanceof Decimal) return value.toString();
+            if (value === -Infinity) return "-Infinity";
+            if (value === Infinity) return "Infinity";
+            return value;
+        };
+        return JSON.stringify(s, replacer);
+    };
+
+    const fallbackDeepRestore = (obj) => {
+        if (!obj || typeof obj !== 'object') return obj;
+        for (const k in obj) {
+            const val = obj[k];
+            const isDecimalKey = k.endsWith('Log') || ['countLog', 'tickCostLog', 'pointsLog', 'prestigePointsLog', 'infinityPointsLog', 'eternityPointsLog', 'sacrificeMultiplierLog'].includes(k);
+            if (isDecimalKey && typeof Decimal !== 'undefined') {
+                if (val === "-Infinity" || val === -Infinity || val === null || val === undefined) obj[k] = new Decimal(-Infinity);
+                else if (val === "Infinity" || val === Infinity) obj[k] = new Decimal(Infinity);
+                else {
+                    try {
+                        const d = new Decimal(val);
+                        obj[k] = (isNaN(d.mag) || isNaN(d.layer)) ? new Decimal(-Infinity) : d;
+                    } catch (e) {
+                        obj[k] = new Decimal(-Infinity);
+                    }
+                }
+            } else if (val === "Infinity") {
+                obj[k] = Infinity;
+            } else if (val === "-Infinity") {
+                obj[k] = -Infinity;
+            } else if (Array.isArray(val)) {
+                val.forEach(item => { if (item && typeof item === 'object') fallbackDeepRestore(item); });
+            } else if (val && typeof val === 'object') {
+                fallbackDeepRestore(val);
+            }
+        }
+        return obj;
+    };
+
     // ==========================================
     // 1. パース & フォーマットユーティリティ
     // ==========================================
@@ -183,10 +226,6 @@
             s.crystalMass.magnetite = each;
             s.crystalMass.akaganeite = 0;
         }
-        s.goethiteMass = s.crystalMass.goethite;
-        s.hematiteMass = s.crystalMass.hematite;
-        s.magnetiteMass = s.crystalMass.magnetite;
-        s.akaganeite = s.crystalMass.akaganeite;
     }
 
     // ==========================================
@@ -453,12 +492,11 @@
             resetDesc: '※彫刻研磨素材 (結晶化保持)',
             type: 'number',
             placeholder: '例: 10.0, 50.0',
-            get: (s) => (s.crystalPolishingPowder !== undefined ? s.crystalPolishingPowder : (s.polishingPowder || 0)),
+            get: (s) => (s.crystalPolishingPowder !== undefined ? s.crystalPolishingPowder : 0),
             format: (v) => Number(v || 0).toFixed(2),
             set: (s, val) => {
                 const num = Math.max(0, parseValueToNumber(val));
                 s.crystalPolishingPowder = num;
-                s.polishingPowder = num;
             }
         },
         {
@@ -472,13 +510,12 @@
             resetDesc: '※共鳴調和 (結晶化保持)',
             type: 'number',
             placeholder: '例: 25.0, 100.0',
-            get: (s) => ((s.crystalResonance && s.crystalResonance.harmonicEnergy !== undefined) ? s.crystalResonance.harmonicEnergy : (s.harmonicEnergy || 0)),
+            get: (s) => ((s.crystalResonance && s.crystalResonance.harmonicEnergy !== undefined) ? s.crystalResonance.harmonicEnergy : 0),
             format: (v) => Number(v || 0).toFixed(2),
             set: (s, val) => {
                 const num = Math.max(0, parseValueToNumber(val));
                 if (!s.crystalResonance) s.crystalResonance = { harmonicEnergy: 0, activeMode: 'needle' };
                 s.crystalResonance.harmonicEnergy = num;
-                s.harmonicEnergy = num;
             }
         },
         {
@@ -499,7 +536,7 @@
         {
             id: 'akaganeite',
             key: 'crystalMass.akaganeite',
-            name: 'アカガネアイト',
+            name: 'アカガネイト',
             tier: 3,
             tierName: '結晶化保存',
             badgeClass: 'tier-crystallization',
@@ -513,7 +550,6 @@
                 ensureCrystalMass(s);
                 const num = Math.max(0, parseValueToNumber(val));
                 s.crystalMass.akaganeite = num;
-                s.akaganeite = num;
             }
         },
         {
@@ -533,7 +569,6 @@
                 ensureCrystalMass(s);
                 const num = Math.max(0, parseValueToNumber(val));
                 s.crystalMass.goethite = num;
-                s.goethiteMass = num;
             }
         },
         {
@@ -553,7 +588,6 @@
                 ensureCrystalMass(s);
                 const num = Math.max(0, parseValueToNumber(val));
                 s.crystalMass.hematite = num;
-                s.hematiteMass = num;
             }
         },
         {
@@ -573,7 +607,6 @@
                 ensureCrystalMass(s);
                 const num = Math.max(0, parseValueToNumber(val));
                 s.crystalMass.magnetite = num;
-                s.magnetiteMass = num;
             }
         },
         {
@@ -730,6 +763,8 @@
         totalCrystallizationCount: { integer: true, min: 0 },
         tickReductionCount: { integer: true, min: 0 },
         newsSeen: { integer: true, min: 0 },
+        newsDisplayCount: { integer: true, min: 0 },
+        newspaperReadCount: { integer: true, min: 0 },
         totalRealTime: { integer: false, min: 0 },
         totalGameTime: { integer: false, min: 0 },
         prestigeRealTime: { integer: false, min: 0 },
@@ -738,10 +773,11 @@
         infinityGameTime: { integer: false, min: 0 },
         eternityRealTime: { integer: false, min: 0 },
         eternityGameTime: { integer: false, min: 0 },
+        crystallizationRealTime: { integer: false, min: 0 },
+        crystallizationGameTime: { integer: false, min: 0 },
         storedOfflineTime: { integer: false, min: 0 },
-        crystalResetCount: { integer: true, min: 0 },
         crystalReactorBlowouts: { integer: true, min: 0 },
-        supersaturation: { integer: false, min: 0 }
+        reactorSupersaturation: { integer: false, min: 0, max: 200 }
     };
 
     // ==========================================
@@ -1002,16 +1038,51 @@
 
         buyAllUpgrades: (layer = 'all') => {
             if (layer === 'all' || layer === 'normal') {
-                GAME_DATA.upgrades.forEach(u => { if(!state.upgrades.includes(u.id)) state.upgrades.push(u.id); });
+                if (!Array.isArray(state.upgrades)) state.upgrades = [];
+                GAME_DATA.upgrades.forEach(u => { if (!state.upgrades.includes(u.id)) state.upgrades.push(u.id); });
             }
             if (layer === 'all' || layer === 'inf') {
-                GAME_DATA.infinityUpgrades.forEach(u => { if(!state.infinityUpgrades.includes(u.id)) state.infinityUpgrades.push(u.id); });
+                if (!Array.isArray(state.infinityUpgrades)) state.infinityUpgrades = [];
+                GAME_DATA.infinityUpgrades.forEach(u => { if (!state.infinityUpgrades.includes(u.id)) state.infinityUpgrades.push(u.id); });
             }
             if (layer === 'all' || layer === 'et') {
-                GAME_DATA.eternityUpgrades.forEach(u => { if(!state.eternalUpgrades.includes(u.id)) state.eternalUpgrades.push(u.id); });
+                if (!Array.isArray(state.eternalUpgrades)) state.eternalUpgrades = [];
+                GAME_DATA.eternityUpgrades.forEach(u => { if (!state.eternalUpgrades.includes(u.id)) state.eternalUpgrades.push(u.id); });
+            }
+            if (layer === 'all' || layer === 'crystal' || layer === 'studies') {
+                if (!Array.isArray(state.unlockedStudies)) state.unlockedStudies = [];
+                if (Array.isArray(GAME_DATA.crystalStudies)) {
+                    GAME_DATA.crystalStudies.forEach(st => {
+                        const numId = Number(st.id);
+                        if (!state.unlockedStudies.includes(numId)) state.unlockedStudies.push(numId);
+                    });
+                }
+                if (window.Calc && typeof Calc.ensureExhibitionSlots === 'function') {
+                    Calc.ensureExhibitionSlots();
+                }
+            }
+            if (window.Action && typeof Action.checkAchievements === 'function') Action.checkAchievements();
+            if (window.uiManager) {
+                uiManager._lastLatticeHash = null;
+                uiManager.update(true);
+            } else if (window.updateUI) {
+                updateUI(true);
             }
             if (window.saveGame) window.saveGame(true);
-            if (window.updateUI) updateUI();
+        },
+
+        resetUpgrades: (layer = 'all') => {
+            if (layer === 'all' || layer === 'normal') state.upgrades = [];
+            if (layer === 'all' || layer === 'inf') state.infinityUpgrades = [];
+            if (layer === 'all' || layer === 'et') state.eternalUpgrades = [];
+            if (layer === 'all' || layer === 'crystal' || layer === 'studies') state.unlockedStudies = [];
+            if (window.uiManager) {
+                uiManager._lastLatticeHash = null;
+                uiManager.update(true);
+            } else if (window.updateUI) {
+                updateUI(true);
+            }
+            if (window.saveGame) window.saveGame(true);
         },
 
         unlockAllAch: () => {
@@ -1033,6 +1104,7 @@
             }
             if (config.integer) nextValue = Math.floor(nextValue);
             nextValue = Math.max(config.min, nextValue);
+            if (config.max !== undefined) nextValue = Math.min(config.max, nextValue);
 
             // 特殊連動: 各リセット回数の増加分を累計回数にも自動加算
             if (key === 'prestigeCount' && nextValue > (state.prestigeCount || 0)) {
@@ -1115,6 +1187,396 @@
         setSpeed: (val = 1) => { 
             window.debugSpeed = val;
             console.log(`Debug speed set to x${val}`); 
+        },
+
+        timeWarp: (hours, options = {}) => {
+            const warpHours = Number(hours);
+            if (!Number.isFinite(warpHours) || warpHours <= 0) {
+                console.warn(`Invalid timeWarp hours: ${hours}`);
+                return null;
+            }
+            const autoBuyUpgrades = !!(options && options.autoBuyUpgrades);
+
+            // 1. ワープ前の完全スナップショットを保存 (ロールバック用)
+            _lastWarpSnapshot = serializeStateSnapshot(window.state);
+
+            const toLogStr = (v) => {
+                if (v === undefined || v === null) return '-Infinity';
+                if (typeof v.toString === 'function') return v.toString();
+                return String(v);
+            };
+
+            const captureSummary = () => ({
+                pointsLog: toLogStr(state.pointsLog),
+                infinityPointsLog: toLogStr(state.infinityPointsLog),
+                prestigeCount: state.prestigeCount || 0,
+                infinityCount: state.infinityCount || 0,
+                totalInfinityCount: state.totalInfinityCount || 0,
+                crystallizationCount: state.crystallizationCount || 0,
+                totalGameTime: state.totalGameTime || 0
+            });
+
+            const before = captureSummary();
+
+            const totalSeconds = warpHours * 3600;
+            const baseNow = Math.max(Date.now(), (state.startTime || Date.now()) + (state.totalGameTime || 0) * 1000);
+            let virtualNow = baseNow;
+
+            if (state.lastCrunchTime > virtualNow) state.lastCrunchTime = virtualNow;
+            if (state.lastPrestigeTime > virtualNow) state.lastPrestigeTime = virtualNow;
+            if (window.gameLogic && window.gameLogic.autobuyerLastRuns) {
+                const runs = window.gameLogic.autobuyerLastRuns;
+                for (const k in runs) {
+                    if (runs[k] > virtualNow) runs[k] = virtualNow;
+                }
+            }
+
+            const addTimers = (sec) => {
+                state.totalRealTime = (state.totalRealTime || 0) + sec;
+                state.totalGameTime = (state.totalGameTime || 0) + sec;
+                state.prestigeRealTime = (state.prestigeRealTime || 0) + sec;
+                state.prestigeGameTime = (state.prestigeGameTime || 0) + sec;
+                state.infinityRealTime = (state.infinityRealTime || 0) + sec;
+                state.infinityGameTime = (state.infinityGameTime || 0) + sec;
+                state.eternityRealTime = (state.eternityRealTime || 0) + sec;
+                state.eternityGameTime = (state.eternityGameTime || 0) + sec;
+                state.crystallizationRealTime = (state.crystallizationRealTime || 0) + sec;
+                state.crystallizationGameTime = (state.crystallizationGameTime || 0) + sec;
+            };
+
+            const buyAffordableUpgrades = () => {
+                if (!window.GAME_DATA || !window.Shop || typeof Shop.buyUpgrade !== 'function') return;
+                if (Array.isArray(GAME_DATA.upgrades)) {
+                    for (let j = 0; j < GAME_DATA.upgrades.length; j++) {
+                        const u = GAME_DATA.upgrades[j];
+                        if (state.upgrades.includes(u.id)) continue;
+                        if (u.id && u.id.startsWith('bi_rust_upg_') && !state.isInfinityBroken) continue;
+                        const cost = (window.Calc && typeof Calc.getUpgradeCostLog === 'function')
+                            ? Calc.getUpgradeCostLog(u, 'upg')
+                            : new Decimal(u.costLog !== undefined ? u.costLog : Math.log10(u.cost || 10));
+                        if (typeof decGte === 'function' ? decGte(state.pointsLog, Decimal.sub(cost, 1e-12)) : Decimal.gte(state.pointsLog, Decimal.sub(cost, 1e-12))) {
+                            Shop.buyUpgrade(u, 'upg', 'pointsLog');
+                        }
+                    }
+                }
+                const hasIP = (state.infinityCount > 0) || (typeof decGte === 'function' ? decGte(state.infinityPointsLog, 0) : Decimal.gte(state.infinityPointsLog, 0));
+                if (hasIP && Array.isArray(GAME_DATA.infinityUpgrades)) {
+                    for (let j = 0; j < GAME_DATA.infinityUpgrades.length; j++) {
+                        const u = GAME_DATA.infinityUpgrades[j];
+                        if (state.infinityUpgrades.includes(u.id)) continue;
+                        const cost = (window.Calc && typeof Calc.getUpgradeCostLog === 'function')
+                            ? Calc.getUpgradeCostLog(u, 'inf')
+                            : new Decimal(Math.log10(u.cost || 1));
+                        // inf_unspent 所持時は所持IPを0にして生産が崩壊しないよう、コストの2倍以上のIPがあるときのみ自動購入
+                        const safetyMargin = state.infinityUpgrades.includes('inf_unspent') ? Math.log10(2) : 0;
+                        if (typeof decGte === 'function' ? decGte(state.infinityPointsLog, Decimal.add(cost, safetyMargin)) : Decimal.gte(state.infinityPointsLog, Decimal.add(cost, safetyMargin))) {
+                            Shop.buyUpgrade(u, 'inf', 'infinityPointsLog');
+                        }
+                    }
+                }
+            };
+
+            const stepOnce = (dt) => {
+                if (dt <= 0) return;
+                virtualNow += dt * 1000;
+                addTimers(dt);
+                if (window.gameLogic && typeof gameLogic.produce === 'function') {
+                    gameLogic.produce(dt);
+                } else if ((state.crystallizationCount || 0) > 0 && window.gameLogic && typeof gameLogic.tickCrystallization === 'function') {
+                    gameLogic.tickCrystallization(dt);
+                }
+                if (window.gameLogic && typeof gameLogic.runAutobuyers === 'function') {
+                    gameLogic.runAutobuyers('max', virtualNow);
+                }
+                if (autoBuyUpgrades) {
+                    buyAffordableUpgrades();
+                }
+                if (window.gameLogic && typeof gameLogic.checkMilestones === 'function') {
+                    gameLogic.checkMilestones();
+                }
+            };
+
+            const getNextInfUpgCostLog = () => {
+                if (!autoBuyUpgrades || !window.GAME_DATA || !Array.isArray(GAME_DATA.infinityUpgrades)) return Infinity;
+                let minCost = Infinity;
+                const curIp = (state.infinityPointsLog instanceof Decimal) ? state.infinityPointsLog.toNumber() : Number(state.infinityPointsLog);
+                const safetyMargin = state.infinityUpgrades.includes('inf_unspent') ? Math.log10(2) : 0;
+                for (let j = 0; j < GAME_DATA.infinityUpgrades.length; j++) {
+                    const u = GAME_DATA.infinityUpgrades[j];
+                    if (state.infinityUpgrades.includes(u.id)) continue;
+                    const c = (window.Calc && typeof Calc.getUpgradeCostLog === 'function')
+                        ? Calc.getUpgradeCostLog(u, 'inf').toNumber() + safetyMargin
+                        : Math.log10(u.cost || 1) + safetyMargin;
+                    if (Number.isFinite(c) && c > curIp + 1e-6 && c < minCost) minCost = c;
+                }
+                return minCost;
+            };
+
+            const prevOfflineFlag = !!state.isProcessingOfflineTime;
+            const origDateNow = Date.now;
+            if (window.Auto && Auto.autobuyerLastRuns) {
+                Auto.autobuyerLastRuns = {};
+            }
+            try {
+                Date.now = () => virtualNow;
+                state.isProcessingOfflineTime = true;
+                let remainingSec = totalSeconds;
+                let macroGuard = 0;
+
+                // 適応サイクル・タイムワープ:
+                // 1) 細粒度プローブ (0.5s刻み) で実サイクル時間とIP/s効率を実測
+                // 2) IPが+0.20 log10伸びるまで、または次の無限強化購入点までをバッチ外挿
+                // 3) 最後の15秒は細粒度実走してクランチ直後(e15等)で途切れないよう平衡点へ着地
+                while (remainingSec > 20 && macroGuard < 800) {
+                    macroGuard++;
+
+                    const probeBudget = Math.min(30, remainingSec - 20);
+                    const probeDt = 1.0;
+                    let probedSec = 0;
+                    let maxInfGainInProbe = -Infinity;
+                    let firstCrunchSec = null;
+                    let lastCrunchSec = null;
+                    let crunchesInProbe = 0;
+
+                    const probeSteps = Math.max(1, Math.ceil(probeBudget / probeDt));
+                    for (let p = 0; p < probeSteps && remainingSec > 20; p++) {
+                        const dt = Math.min(probeDt, remainingSec - 20);
+                        if (window.Calc && typeof Calc.getInfGainLog === 'function') {
+                            const g = Calc.getInfGainLog().toNumber();
+                            if (Number.isFinite(g) && g > maxInfGainInProbe) maxInfGainInProbe = g;
+                        }
+                        const cPrev = state.totalInfinityCount || 0;
+                        stepOnce(dt);
+                        probedSec += dt;
+                        remainingSec -= dt;
+                        const cNow = state.totalInfinityCount || 0;
+                        if (cNow > cPrev) {
+                            crunchesInProbe += (cNow - cPrev);
+                            if (firstCrunchSec === null) firstCrunchSec = probedSec;
+                            lastCrunchSec = probedSec;
+                            if (crunchesInProbe >= 2) break;
+                        }
+                    }
+
+                    if (remainingSec <= 20) break;
+
+                    // 実測IP/s効率を算出 (オートクランチ効率 vs パッシブIP効率)
+                    let crunchIpsLog = -Infinity;
+                    let avgCycleSec = null;
+                    if (crunchesInProbe > 0 && Number.isFinite(maxInfGainInProbe)) {
+                        avgCycleSec = (crunchesInProbe >= 2 && lastCrunchSec > firstCrunchSec)
+                            ? (lastCrunchSec - firstCrunchSec) / (crunchesInProbe - 1)
+                            : Math.max(2.0, firstCrunchSec || probedSec);
+                        crunchIpsLog = maxInfGainInProbe - Math.log10(Math.max(1.0, avgCycleSec));
+                    }
+
+                    let passiveIpsLog = -Infinity;
+                    if (state.infinityUpgrades && state.infinityUpgrades.includes('passive_crunch') && Number.isFinite(maxInfGainInProbe)) {
+                        const passiveMult = (state.achievements && state.achievements.includes('ach_84')) ? 0.3 : 0.1;
+                        passiveIpsLog = maxInfGainInProbe + Math.log10(passiveMult);
+                    }
+
+                    const bestIpsLog = Math.max(crunchIpsLog, passiveIpsLog);
+                    const curIpLog = (state.infinityPointsLog instanceof Decimal) ? state.infinityPointsLog.toNumber() : Number(state.infinityPointsLog);
+
+                    if (Number.isFinite(bestIpsLog) && bestIpsLog > -50 && Number.isFinite(curIpLog)) {
+                        // IPを +0.35 log10 または次の無限強化コストまでバッチ外挿
+                        const nextUpgLog = getNextInfUpgCostLog();
+                        const targetIpLog = Math.min(curIpLog + 0.35, nextUpgLog);
+                        const deltaLog = Math.max(0.05, targetIpLog - curIpLog);
+                        const neededIpLog = curIpLog + Math.log10(Math.max(1e-6, Math.pow(10, deltaLog) - 1));
+                        const rawBatchSec = Math.pow(10, Math.min(12, neededIpLog - bestIpsLog));
+                        const batchSec = Math.min(remainingSec - 20, Math.max(15, Math.min(rawBatchSec, 86400)));
+
+                        if (batchSec > 0) {
+                            if (crunchesInProbe === 0) {
+                                // オートクランチなしの連続放置中:
+                                // produce() を飛ばさずサブステップ実走することで、T8→T1次元連鎖・滑らかソフトキャップ・パッシブIP/PP・リアクターを実放置/倍速と完全一致させる
+                                const pSteps = Math.min(24, Math.max(4, Math.ceil(batchSec / 180)));
+                                const pDt = batchSec / pSteps;
+                                for (let ps = 0; ps < pSteps; ps++) {
+                                    stepOnce(pDt);
+                                }
+                            } else {
+                                const gainedIpLog = new Decimal(bestIpsLog).add(Math.log10(batchSec));
+                                state.infinityPointsLog = (typeof addLog === 'function')
+                                    ? addLog(state.infinityPointsLog, gainedIpLog)
+                                    : state.infinityPointsLog;
+
+                                if (crunchIpsLog >= passiveIpsLog && avgCycleSec && avgCycleSec > 0) {
+                                    const estCrunches = Math.max(1, Math.floor(batchSec / avgCycleSec));
+                                    state.infinityCount = (state.infinityCount || 0) + estCrunches;
+                                    state.totalInfinityCount = (state.totalInfinityCount || 0) + estCrunches;
+                                }
+
+                                virtualNow += batchSec * 1000;
+                                addTimers(batchSec);
+
+                                // 結晶化後の場合はリアクター/彫刻もバッチ時間ぶん進める
+                                if ((state.crystallizationCount || 0) > 0 && window.gameLogic && typeof gameLogic.tickCrystallization === 'function') {
+                                    const cSteps = Math.min(40, Math.max(1, Math.ceil(batchSec / 120)));
+                                    const cDt = batchSec / cSteps;
+                                    for (let cs = 0; cs < cSteps; cs++) {
+                                        gameLogic.tickCrystallization(cDt);
+                                    }
+                                }
+
+                                if (autoBuyUpgrades) buyAffordableUpgrades();
+                            }
+                            if (window.gameLogic && typeof gameLogic.checkMilestones === 'function') {
+                                gameLogic.checkMilestones();
+                            }
+                            remainingSec -= batchSec;
+                        }
+                    } else {
+                        // クランチ/パッシブIPが動いていない状態（Pre-BC や crunch=OFF 等）は中粒度ステップで進行
+                        const idleStep = Math.min(remainingSec - 20, Math.max(5, (remainingSec - 20) / 60));
+                        stepOnce(idleStep);
+                        remainingSec -= idleStep;
+                    }
+                }
+
+                // 仕上げ実走: 残り時間を細粒度 (0.5s) で進める
+                while (remainingSec > 0.001) {
+                    const dt = Math.min(0.5, remainingSec);
+                    stepOnce(dt);
+                    remainingSec -= dt;
+                }
+
+                // オートクランチ・自動転生直後の底値で終わらないよう、前半15秒は転生許可でPP回復、後半15秒は転生停止で平衡Rustへ着地
+                if (state.autobuyers && state.isInfinityBroken) {
+                    const prevCrunchAuto = state.autobuyers.crunch;
+                    const prevPrestigeAuto = state.autobuyers.prestige;
+                    state.autobuyers.crunch = false;
+                    for (let s = 0; s < 60; s++) {
+                        if (s === 30) state.autobuyers.prestige = false;
+                        virtualNow += 500;
+                        if (window.gameLogic && typeof gameLogic.produce === 'function') gameLogic.produce(0.5);
+                        if (window.gameLogic && typeof gameLogic.runAutobuyers === 'function') gameLogic.runAutobuyers('max', virtualNow);
+                        if (autoBuyUpgrades) buyAffordableUpgrades();
+                    }
+                    state.autobuyers.crunch = prevCrunchAuto;
+                    state.autobuyers.prestige = prevPrestigeAuto;
+                }
+            } finally {
+                Date.now = origDateNow;
+                state.isProcessingOfflineTime = prevOfflineFlag;
+            }
+
+            // 通常再生 (x1 / Date.now) に戻した際にタイマーが未来時刻で詰まらないよう再アンカー
+            const realNow = Date.now();
+            const crunchElapsedMs = Math.max(0, virtualNow - (state.lastCrunchTime || virtualNow));
+            const prestigeElapsedMs = Math.max(0, virtualNow - (state.lastPrestigeTime || virtualNow));
+            state.lastCrunchTime = realNow - crunchElapsedMs;
+            state.lastPrestigeTime = realNow - prestigeElapsedMs;
+            state.lastUpdate = realNow;
+            if (window.gameLogic && window.gameLogic.autobuyerLastRuns) {
+                window.gameLogic.autobuyerLastRuns = {};
+            }
+
+            const after = captureSummary();
+            const canCrystallize = (typeof decGte === 'function' && state.pointsLog)
+                ? decGte(state.pointsLog, 924.75)
+                : (state.pointsLog && typeof Decimal !== 'undefined' ? Decimal.gte(state.pointsLog, 924.75) : false);
+
+            if (window.uiManager && typeof window.uiManager.update === 'function') {
+                window.uiManager.update(true);
+            } else if (window.updateUI) {
+                window.updateUI(true);
+            }
+            if (window.saveGame) window.saveGame(true);
+
+            return {
+                hours: warpHours,
+                before,
+                after,
+                canCrystallize
+            };
+        },
+
+        undoLastWarp: () => {
+            if (!_lastWarpSnapshot) {
+                return false;
+            }
+            try {
+                let restored = JSON.parse(_lastWarpSnapshot);
+                if (window.stateManager && typeof window.stateManager.deepRestore === 'function') {
+                    restored = window.stateManager.deepRestore(restored);
+                } else {
+                    restored = fallbackDeepRestore(restored);
+                }
+                if (window.stateMigrations && typeof window.stateMigrations.migrate === 'function' && typeof window.createInitialState === 'function') {
+                    window.stateMigrations.migrate(restored, window.createInitialState());
+                }
+                for (const key of Object.keys(window.state)) {
+                    if (!(key in restored)) {
+                        delete window.state[key];
+                    }
+                }
+                Object.assign(window.state, restored);
+                window.state.isProcessingOfflineTime = false;
+                window.state.lastUpdate = Date.now();
+                if (window.Auto && Auto.autobuyerLastRuns) {
+                    Auto.autobuyerLastRuns = {};
+                }
+                if (window.gameLogic && window.gameLogic.autobuyerLastRuns) {
+                    window.gameLogic.autobuyerLastRuns = {};
+                }
+                _lastWarpSnapshot = null;
+
+                if (window.uiManager && typeof window.uiManager.update === 'function') {
+                    window.uiManager.update(true);
+                } else if (window.updateUI) {
+                    window.updateUI(true);
+                }
+                if (window.saveGame) window.saveGame(true);
+                return true;
+            } catch (e) {
+                console.error("undoLastWarp failed:", e);
+                return false;
+            }
+        },
+
+        hasWarpSnapshot: () => !!_lastWarpSnapshot,
+
+        applyScenarioPreset: () => {
+            if (!state.autobuyers) state.autobuyers = {};
+            for (let i = 1; i <= 8; i++) {
+                state.autobuyers[`d${i}`] = true;
+            }
+            state.autobuyers.tick = true;
+            state.autobuyers.sacrifice = true;
+            state.autobuyers.sacrificeSettings = Object.assign(
+                { multiplier: "2" },
+                state.autobuyers.sacrificeSettings || {},
+                { multiplier: "2" }
+            );
+            state.autobuyers.prestige = true;
+            state.autobuyers.prestigeSettings = Object.assign(
+                { mode: "relative", value: "1e5", lastPrestigeGainLog: "0" },
+                state.autobuyers.prestigeSettings || {},
+                { mode: "relative", value: "1e5" }
+            );
+            state.autobuyers.crunch = true;
+            state.autobuyers.crunchSettings = Object.assign(
+                { mode: "peak", value: "308", lastCrunchGainLog: "0", peakThreshold: 0.8, minTimeLimit: 5, peakEffLog: new Decimal(-Infinity) },
+                state.autobuyers.crunchSettings || {},
+                { mode: "peak", peakThreshold: 0.8, minTimeLimit: 5, peakEffLog: new Decimal(-Infinity) }
+            );
+            if (window.saveGame) window.saveGame(true);
+            const ui = (typeof window !== 'undefined' && window.uiManager) || null;
+            if (ui) {
+                if (typeof ui.updateAutobuyerUI === 'function') ui.updateAutobuyerUI(true);
+                if (typeof ui.update === 'function') ui.update(true);
+                if (typeof ui.showToast === 'function') {
+                    ui.showToast({
+                        name: 'シナリオ推奨オート適用',
+                        icon: '🎯',
+                        desc: 'D1〜D8・Tick・自動供犠(x2)・自動転生(前回比x1e5)・自動クランチ(ピーク80%/5秒)を有効化しました。'
+                    });
+                }
+            }
+            return true;
         },
 
         addOfflineTime: (seconds) => {
